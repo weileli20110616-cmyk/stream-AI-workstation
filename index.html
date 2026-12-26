@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261226.1740" />
+  <meta name="app-version" content="20261226.1750" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -4545,6 +4545,44 @@ input, select, textarea, .auth-input, .novel-input, .admin-input,
   background:rgba(0,0,0,.55); border-radius:999px; padding:1px 7px; }
 .bg-lib-empty { font-size:12.5px; color:var(--text-3); margin-top:8px; line-height:1.6; }
 
+/* ===== 文字 / 图标颜色（默认全白，可调） =====
+   --ui-fg 控制标题、正文小字、标签、SVG 图标（currentColor）；
+   小字用同色降透明度区分层级，不再带紫色；阴影只留中性黑。 */
+:root {
+  --ui-fg: #ffffff;
+  --text: var(--ui-fg);
+  --text-2: color-mix(in srgb, var(--ui-fg) 90%, transparent);
+  --text-3: color-mix(in srgb, var(--ui-fg) 78%, transparent);
+}
+body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
+.modal-title, .cat-group-title, .theme-section-title { color: var(--ui-fg); }
+.quick-card p, .quick-head span, .panel-title small, .cat-group-title small,
+.crumb-trail, .empty-state, .bg-lib-empty {
+  color: color-mix(in srgb, var(--ui-fg) 82%, transparent);
+}
+.mini-tag, .hero-pill, .user-chip, .tab, .win-btn, .taskbar, .quick-head {
+  color: color-mix(in srgb, var(--ui-fg) 90%, transparent);
+  box-shadow: none;
+}
+.folder-ico, .tf-folder-ico, .drive-card-icon, .drive-folder-icon,
+.svg-ico { color: var(--ui-fg); }
+.folder-ico { background: rgba(255,255,255,0.06); box-shadow: none; }
+.svg-ico svg { filter: drop-shadow(0 1px 3px rgba(0,0,0,0.35)); }
+.explorer-window, .auth-window, .taskbar, .quick-card, .glass-panel,
+.hero-panel, .admin-row, .crumb-bar, .portal-msg-card, .admin-stat-card,
+.drive-card, .quiz-opt {
+  text-shadow: 0 1px 6px rgba(0,0,0,var(--ui-text-shadow-alpha));
+}
+/* 颜色选择色板 */
+.fg-swatches { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; align-items:center; }
+.fg-swatch { width:34px; height:34px; border-radius:50%; cursor:pointer; padding:0;
+  border:2px solid rgba(255,255,255,0.35); }
+.fg-swatch.active { border-color:#fff; outline:2px solid rgba(255,255,255,0.85); outline-offset:2px; }
+.fg-custom { display:inline-flex; align-items:center; gap:6px; font-size:12.5px;
+  color: color-mix(in srgb, var(--ui-fg) 85%, transparent); }
+.fg-custom input[type="color"] { width:40px; height:34px; padding:0; border:none;
+  background:transparent; cursor:pointer; }
+
 </style>
 </head>
 <body>
@@ -6294,6 +6332,21 @@ input, select, textarea, .auth-input, .novel-input, .admin-input,
         <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-3);"><span>0 磨砂亚克力</span><span>100 全透明</span></div>
         <div style="font-size:12px;color:var(--text-3);">越大越透：100 只剩边框和文字、背景完全透出；0 是磨砂亚克力盖上去的效果。卡片颜色会自动跟随背景主色。登录后随账号云端同步。</div>
 
+
+        <div class="theme-section-title" style="margin-top:18px;">文字 / 图标颜色：<span id="fgColorVal">#ffffff</span></div>
+        <div class="fg-swatches" id="fgSwatches">
+          <button type="button" class="fg-swatch" data-fg-choice="#ffffff" title="白色" style="background:#ffffff;"></button>
+          <button type="button" class="fg-swatch" data-fg-choice="#111111" title="黑色" style="background:#111111;"></button>
+          <button type="button" class="fg-swatch" data-fg-choice="#bae6fd" title="浅蓝" style="background:#bae6fd;"></button>
+          <button type="button" class="fg-swatch" data-fg-choice="#fbcfe8" title="浅粉" style="background:#fbcfe8;"></button>
+          <button type="button" class="fg-swatch" data-fg-choice="#fde68a" title="浅黄" style="background:#fde68a;"></button>
+          <button type="button" class="fg-swatch" data-fg-choice="#bbf7d0" title="浅绿" style="background:#bbf7d0;"></button>
+          <button type="button" class="fg-swatch" data-fg-choice="#ddd6fe" title="浅紫" style="background:#ddd6fe;"></button>
+          <button type="button" class="fg-swatch" data-fg-choice="#fed7aa" title="暖橙" style="background:#fed7aa;"></button>
+          <label class="fg-custom">自定义<input type="color" id="fgColorInput" value="#ffffff" /></label>
+        </div>
+        <div style="font-size:12px;color:var(--text-3);margin-top:6px;">标题、正文小字、标签和图标统一变色，默认全白。登录后随账号云端同步。</div>
+
         <div class="theme-section-title" style="margin-top:18px;">自定义背景图</div>
         <div class="theme-btn-row">
           <button type="button" class="action-btn btn-accent" id="themeUploadBgBtn">选择本地图片</button>
@@ -6789,6 +6842,48 @@ input, select, textarea, .auth-input, .novel-input, .admin-input,
       }
       if (bgDimSlider) bgDimSlider.addEventListener("change", () => scheduleBgCloudSync());
 
+      // 文字/图标颜色：默认全白，--ui-fg 统一控制（小字同色降透明度）
+      let uiFgColor = "#ffffff";
+      function normalizeFgColor(c) {
+        const m = String(c || "").trim().toLowerCase().match(/^#([0-9a-f]{6})$/);
+        return m ? "#" + m[1] : "#ffffff";
+      }
+      function applyFgColor(c) {
+        uiFgColor = normalizeFgColor(c);
+        document.documentElement.style.setProperty("--ui-fg", uiFgColor);
+        const valEl = document.getElementById("fgColorVal");
+        if (valEl) valEl.textContent = uiFgColor;
+        const input = document.getElementById("fgColorInput");
+        if (input && input.value.toLowerCase() !== uiFgColor) input.value = uiFgColor;
+        document.querySelectorAll("[data-fg-choice]").forEach((b) => {
+          b.classList.toggle("active",
+            (b.getAttribute("data-fg-choice") || "").toLowerCase() === uiFgColor);
+        });
+        try {
+          localStorage.setItem("win_ui_fg", uiFgColor);
+          localStorage.setItem("win_ui_fg:" + (bgEmail() || "guest"), uiFgColor);
+        } catch (_) {}
+        window.__uiFgState = { color: uiFgColor };
+        return uiFgColor;
+      }
+      window.__applyFgColor = applyFgColor;
+      try {
+        const savedFg = localStorage.getItem("win_ui_fg:" + (bgEmail() || "guest"))
+          || localStorage.getItem("win_ui_fg");
+        applyFgColor(savedFg || "#ffffff");
+      } catch (_) { applyFgColor("#ffffff"); }
+      document.querySelectorAll("[data-fg-choice]").forEach((b) => {
+        b.addEventListener("click", () => {
+          applyFgColor(b.getAttribute("data-fg-choice"));
+          scheduleBgCloudSync();
+        });
+      });
+      const fgColorInput = document.getElementById("fgColorInput");
+      if (fgColorInput) {
+        fgColorInput.addEventListener("input", () => applyFgColor(fgColorInput.value));
+        fgColorInput.addEventListener("change", () => scheduleBgCloudSync());
+      }
+
       function currentBgState() {
         let mode = "", url = "", color = "", dim = 30, tone = "aurora";
         try {
@@ -6804,7 +6899,7 @@ input, select, textarea, .auth-input, .novel-input, .admin-input,
         else if (mode === "color" && color) mode = "color";
         else if (mode === "image") mode = "local";
         else mode = mode || "default";
-        return { v: 2, transparency: uiTransparencyPct, dim, mode, currentId: bgCurrentId || "",
+        return { v: 3, transparency: uiTransparencyPct, fg: uiFgColor, dim, mode, currentId: bgCurrentId || "",
                  url, color, tone, updatedAt: Date.now() };
       }
       function scheduleBgCloudSync() {
@@ -6956,6 +7051,7 @@ input, select, textarea, .auth-input, .novel-input, .admin-input,
           }
           if (state) {
             if (state.transparency !== undefined && Number.isFinite(Number(state.transparency))) applyUiTransparency(Number(state.transparency));
+            if (state.fg) applyFgColor(state.fg);
             if (Number.isFinite(Number(state.dim))) applyBgDim(Number(state.dim));
             if (state.tone && TONE_NAMES[state.tone]) setTone(state.tone);
             if (state.mode === "cloud" && state.currentId &&
