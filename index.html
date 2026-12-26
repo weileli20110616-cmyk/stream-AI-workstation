@@ -3340,14 +3340,15 @@ textarea:focus,
 
 /* ================= AI 聊天区 ================= */
 .claude-msg-user {
-  background: var(--msg-user);
-  border: 1px solid rgba(217, 164, 65, 0.22);
+  background: #2b2b28;
+  border: none;
   box-shadow: none;
 }
 .claude-msg-ai {
-  background: var(--msg-ai);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: transparent;
+  border: none;
   box-shadow: none;
+  padding: 0;
 }
 .claude-send-btn {
   background: var(--accent);
@@ -3538,7 +3539,7 @@ input:focus, select:focus, textarea:focus, .auth-input:focus {
 .tool-cat-badge, .game-scope-mine {
   background: var(--accent-soft); border-color: var(--accent); color: var(--text);
 }
-.claude-msg-user { border-color: var(--accent-soft); }
+.claude-msg-user { border: none; }
 .auth-logo { background: var(--accent-grad); color: #fff; }
 button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
   outline-color: var(--accent);
