@@ -4388,6 +4388,63 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
   .tv-root *{transition-duration:.01ms!important}
 }
 
+/* drive_editor.css — 网盘新建/编辑/文件夹 */
+.drive-new-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.drive-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.drive-card{position:relative;border:1px solid var(--border-soft,rgba(255,255,255,.12));border-radius:12px;
+  padding:14px 12px;background:var(--glass-card,rgba(255,255,255,.06));cursor:pointer;touch-action:pan-y}
+.drive-card-icon{font-size:26px;line-height:1;margin-bottom:8px;color:var(--accent,#38bdf8)}
+.drive-folder-icon{color:var(--accent,#38bdf8)}
+.drive-card-name{font-weight:600;font-size:14px;word-break:break-all}
+.drive-card-meta{font-size:12px;opacity:.65;margin-top:4px;word-break:break-all}
+.drive-card-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.drive-card-actions .action-btn{padding:4px 10px;font-size:12px}
+.drive-folder-card{border-style:solid}
+.drive-drop-hot{outline:2px solid var(--accent,#38bdf8);outline-offset:-2px}
+.drive-new-folder-card{border-style:dashed;opacity:.85}
+.drive-back-card{border-style:dashed}
+.drive-drag-clone{position:fixed;width:120px;z-index:9999;pointer-events:none;opacity:.9;
+  box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.drive-editor-modal{width:min(960px,100%);max-height:92vh;display:flex;flex-direction:column}
+.drive-editor-status{font-size:12px;opacity:.7;margin:0 10px}
+.drive-editor-toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;
+  padding:8px 14px;border-bottom:1px solid var(--border-soft,rgba(255,255,255,.12))}
+.drive-tool-btn{padding:5px 10px;font-size:13px}
+.drive-tool-select{padding:5px;border-radius:8px;background:var(--input-bg,rgba(0,0,0,.3));color:inherit}
+.drive-editor-hint{font-size:12px;opacity:.6}
+.drive-editor-body{overflow:auto;padding:16px;flex:1}
+.drive-doc-edit{background:#fff;color:#1a1a1a;border-radius:8px;padding:28px 32px;
+  min-height:55vh;line-height:1.8;outline:none;max-width:760px;margin:0 auto}
+.drive-sheet-wrap{overflow:auto}
+.drive-sheet-table{border-collapse:collapse;background:rgba(255,255,255,.04)}
+.drive-sheet-table th{font-size:12px;opacity:.7;padding:4px 8px;border:1px solid var(--border-soft,rgba(255,255,255,.15))}
+.drive-sheet-table td{border:1px solid var(--border-soft,rgba(255,255,255,.15));padding:0;min-width:96px}
+.drive-cell{width:100%;box-sizing:border-box;background:transparent;border:0;color:inherit;
+  padding:7px 8px;font-size:14px;outline:none}
+.drive-cell:focus{background:rgba(56,189,248,.15)}
+.drive-cell-result{font-size:12px;opacity:.75;padding:0 8px 5px;color:var(--accent,#38bdf8)}
+.drive-ppt-layout{display:flex;gap:14px}
+.drive-ppt-list{display:flex;flex-direction:column;gap:8px;width:150px;flex-shrink:0}
+.drive-ppt-thumb{color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;
+  padding:12px 10px;text-align:left;cursor:pointer;font-size:13px;word-break:break-all}
+.drive-ppt-thumb.active{outline:2px solid var(--accent,#38bdf8)}
+.drive-ppt-stage{flex:1;border-radius:12px;padding:36px 40px;min-height:46vh;
+  display:flex;flex-direction:column;color:#fff}
+.drive-ppt-stage.light{color:#222}
+.drive-ppt-title{background:transparent;border:0;outline:none;color:inherit;
+  font-size:32px;font-weight:700;width:100%;margin-bottom:18px}
+.drive-ppt-body{background:transparent;border:0;outline:none;color:inherit;resize:vertical;
+  font-size:18px;line-height:1.8;width:100%;flex:1;min-height:180px;font-family:inherit}
+.drive-bg-swatch{width:24px;height:24px;border-radius:6px;border:1px solid rgba(255,255,255,.4);cursor:pointer}
+@media (max-width:640px){
+  .drive-grid{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}
+  .drive-ppt-layout{flex-direction:column}
+  .drive-ppt-list{flex-direction:row;width:auto;overflow-x:auto}
+  .drive-ppt-thumb{flex-shrink:0}
+  .drive-ppt-stage{padding:22px}
+  .drive-doc-edit{padding:18px}
+}
+
 </style>
 </head>
 <body>
@@ -5554,6 +5611,11 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
             <div class="drive-upload-row" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
               <input type="file" id="driveFileInput" style="flex:1;min-width:200px;color:var(--text-2);font-size:13px;" />
               <button type="button" class="action-btn btn-accent" id="driveUploadBtn">上传到私人空间</button>
+            </div>
+            <div class="drive-new-row">
+              <button type="button" class="action-btn" onclick="window.__driveCreateFile&&window.__driveCreateFile('doc')">+ 新建文档</button>
+              <button type="button" class="action-btn" onclick="window.__driveCreateFile&&window.__driveCreateFile('sheet')">+ 新建 Excel 表格</button>
+              <button type="button" class="action-btn" onclick="window.__driveCreateFile&&window.__driveCreateFile('ppt')">+ 新建 PPT 演示</button>
             </div>
           </div>
 
@@ -9215,12 +9277,15 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
               <div class="admin-row-meta">${metaLine}</div>
             </div>
             <div class="admin-row-actions">
+              ${(window.__driveEditable && window.__driveEditable(f) && f.uploadedBy === currentUserEmail) ? `<button type="button" class="action-btn btn-accent" data-edit="${escHtml(f.id)}">编辑</button>` : ""}
               <button type="button" class="action-btn" data-prev="${escHtml(f.id)}">预览</button>
               <button type="button" class="action-btn" data-link="${escHtml(f.id)}">外链</button>
               <button type="button" class="action-btn btn-accent" data-dl="${escHtml(f.id)}">下载</button>
               ${canDel ? `<button type="button" class="action-btn btn-danger" data-del="${escHtml(f.id)}">删除</button>` : ""}
             </div>
           `;
+          const editBtn = row.querySelector("[data-edit]");
+          if (editBtn) editBtn.addEventListener("click", () => window.__driveEditFile && window.__driveEditFile(f));
           row.querySelector("[data-prev]").addEventListener("click", () => previewDriveFile(f));
           row.querySelector("[data-link]").addEventListener("click", () => copyDriveShareLink(f));
           row.querySelector("[data-dl]").addEventListener("click", () => downloadDriveFile(f.id));
@@ -9233,7 +9298,10 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       function applyDrivePayload(data) {
         const priv = Array.isArray(data.privateFiles) ? data.privateFiles : [];
         const pub = Array.isArray(data.publicFiles) ? data.publicFiles : (Array.isArray(data.files) ? data.files : []);
-        if (drivePrivateList) renderDriveList(priv, drivePrivateList, false);
+        if (drivePrivateList) {
+          if (window.__driveFoldersRender) window.__driveFoldersRender(priv);
+          else renderDriveList(priv, drivePrivateList, false);
+        }
         if (driveFileList) renderDriveList(pub, driveFileList, false);
         if (driveCountText) driveCountText.textContent = `私人 ${priv.length} · 公开 ${pub.length}`;
         if (driveTabPrivate) driveTabPrivate.textContent = `我的私人 (${priv.length})`;
@@ -9314,6 +9382,13 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         }
       });
       driveRefreshBtn.addEventListener("click", loadDriveFiles);
+      window.__driveBridge = {
+        callAuthApi, showToast, escHtml, fmtSize, fmtTime, getFileIcon,
+        previewDriveFile, downloadDriveFile, copyDriveShareLink, deleteDriveFile,
+        applyDrivePayload, loadDriveFiles, switchDriveTab,
+        getEmail: () => currentUserEmail,
+        getVis: () => currentDriveUploadVis
+      };
       if (driveRefreshPrivateBtn) driveRefreshPrivateBtn.addEventListener("click", loadDriveFiles);
 
       // ---------- 管理员后台逻辑 ----------
@@ -13043,6 +13118,808 @@ g12b: {
       if (backFromTavern) backFromTavern.addEventListener("click", () => showView("games"));
 
     })();
+/*
+ * drive_editor.js — 网盘新建文件 / 在线编辑 / 文件夹
+ * 文档 .doc(HTML) / 表格 .xls(HTML table) 或 .csv / 演示 .html(内嵌 JSON)
+ * 文件夹归属 localStorage "drive_folders_v1:<邮箱>"，文件本体在后端网盘。
+ * 保存：后端同名上传为新建，故先 upload 新版再 delete 旧版，文件夹归属迁移到新 id。
+ */
+(function () {
+  "use strict";
+
+  /* ================= 纯逻辑（可独立测试） ================= */
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function unesc(s) {
+    return String(s == null ? "" : s).replace(/&quot;/g, '"').replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&nbsp;/g, " ");
+  }
+  function stripTags(html) { return unesc(String(html || "").replace(/<[^>]*>/g, "")); }
+
+  var DOC_MARK = "<!--xiaoyao-doc-->";
+  var XLS_MARK = "<!--xiaoyao-sheet-->";
+  var PPT_MARK = "xiaoyao-ppt-data";
+
+  function serializeDoc(title, bodyHtml) {
+    return "<!doctype html>\n<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" " +
+      "xmlns:w=\"urn:schemas-microsoft-com:office:word\"><head><meta charset=\"utf-8\">" +
+      "<title>" + esc(title) + "</title>" + DOC_MARK +
+      "<style>body{font-family:'Microsoft YaHei',sans-serif;line-height:1.7;padding:24px;}</style>" +
+      "</head><body>" + bodyHtml + "</body></html>";
+  }
+  function parseDoc(text) {
+    var m = String(text || "").match(/<body[^>]*>([\s\S]*)<\/body>/i);
+    if (m) return m[1].trim();
+    return "<p>" + esc(text).replace(/\n/g, "</p><p>") + "</p>";
+  }
+
+  function serializeSheet(title, rows) {
+    var trs = rows.map(function (r) {
+      return "<tr>" + r.map(function (c) {
+        return "<td>" + esc(c).replace(/\n/g, "<br>") + "</td>";
+      }).join("") + "</tr>";
+    }).join("");
+    return "<!doctype html>\n<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" " +
+      "xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><head><meta charset=\"utf-8\">" +
+      "<title>" + esc(title) + "</title>" + XLS_MARK +
+      "<style>table{border-collapse:collapse}td{border:1px solid #999;padding:4px 8px;}</style>" +
+      "</head><body><table>" + trs + "</table></body></html>";
+  }
+  function parseSheetHtml(text) {
+    var rows = [];
+    var trRe = /<tr[^>]*>([\s\S]*?)<\/tr>/gi, m;
+    while ((m = trRe.exec(String(text || "")))) {
+      var cells = [], tdRe = /<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/gi, c;
+      while ((c = tdRe.exec(m[1]))) {
+        cells.push(stripTags(c[1].replace(/<br\s*\/?>/gi, "\n")).trim());
+      }
+      rows.push(cells);
+    }
+    return rows;
+  }
+  function parseCsv(text) {
+    var rows = [], row = [], cur = "", inQ = false, s = String(text || "").replace(/^\ufeff/, "");
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (inQ) {
+        if (ch === '"') { if (s[i + 1] === '"') { cur += '"'; i++; } else inQ = false; }
+        else cur += ch;
+      } else if (ch === '"') inQ = true;
+      else if (ch === ",") { row.push(cur); cur = ""; }
+      else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && s[i + 1] === "\n") i++;
+        row.push(cur); cur = ""; rows.push(row); row = [];
+      } else cur += ch;
+    }
+    if (cur !== "" || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(function (r) { return r.length > 1 || (r[0] || "") !== ""; });
+  }
+  function serializeCsv(rows) {
+    return "\ufeff" + rows.map(function (r) {
+      return r.map(function (c) {
+        c = String(c == null ? "" : c);
+        return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
+      }).join(",");
+    }).join("\r\n");
+  }
+  function colName(i) {
+    var s = ""; i++;
+    while (i > 0) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); }
+    return s;
+  }
+  function cellRefToIdx(ref) {
+    var m = String(ref || "").match(/^([A-Z]+)(\d+)$/i);
+    if (!m) return null;
+    var col = 0, letters = m[1].toUpperCase();
+    for (var i = 0; i < letters.length; i++) col = col * 26 + (letters.charCodeAt(i) - 64);
+    return { r: Number(m[2]) - 1, c: col - 1 };
+  }
+  function evalFormula(rows, formula, depth) {
+    depth = depth || 0;
+    if (depth > 8) return "#循环";
+    var f = String(formula || "").slice(1).trim();
+    var m = f.match(/^(SUM|AVERAGE|AVG|MAX|MIN|COUNT)\s*\(\s*([A-Z]+\d+)\s*:\s*([A-Z]+\d+)\s*\)$/i);
+    function valAt(r, c) {
+      var v = rows[r] && rows[r][c] != null ? String(rows[r][c]) : "";
+      if (v.charAt(0) === "=") v = evalFormula(rows, v, depth + 1);
+      var n = parseFloat(v);
+      return isNaN(n) ? null : n;
+    }
+    if (m) {
+      var a = cellRefToIdx(m[2]), b = cellRefToIdx(m[3]), nums = [];
+      for (var r = Math.min(a.r, b.r); r <= Math.max(a.r, b.r); r++)
+        for (var c = Math.min(a.c, b.c); c <= Math.max(a.c, b.c); c++) {
+          var n = valAt(r, c); if (n != null) nums.push(n);
+        }
+      if (!nums.length) return "0";
+      var fn = m[1].toUpperCase();
+      var sum = nums.reduce(function (x, y) { return x + y; }, 0);
+      var out = fn === "SUM" ? sum : fn === "COUNT" ? nums.length :
+        (fn === "MAX" ? Math.max.apply(null, nums) : fn === "MIN" ? Math.min.apply(null, nums) : sum / nums.length);
+      return String(Math.round(out * 10000) / 10000);
+    }
+    var arith = f.replace(/[A-Z]+\d+/gi, function (ref) {
+      var idx = cellRefToIdx(ref);
+      var v = idx ? valAt(idx.r, idx.c) : null;
+      return v == null ? "0" : "(" + v + ")";
+    });
+    if (/^[0-9+\-*/().\s]+$/.test(arith)) {
+      f = arith;
+      try { return String(Math.round(Function('"use strict";return(' + f + ")")() * 10000) / 10000); }
+      catch (e) { return "#错误"; }
+    }
+    var single = cellRefToIdx(f);
+    if (single) { var v2 = valAt(single.r, single.c); return v2 == null ? "" : String(v2); }
+    return "#公式";
+  }
+
+  function serializePpt(title, slides) {
+    var data = JSON.stringify({ title: title, slides: slides }).replace(/</g, "\\u003c");
+    var sections = slides.map(function (s, i) {
+      return "<section class=\"slide\" style=\"background:" + esc(s.bg || "#17103f") + "\">" +
+        "<h1>" + esc(s.title) + "</h1><div>" +
+        esc(s.body).replace(/\n/g, "<br>") + "</div>" +
+        "<footer>" + (i + 1) + " / " + slides.length + "</footer></section>";
+    }).join("");
+    return "<!doctype html>\n<html lang=\"zh-CN\"><head><meta charset=\"utf-8\">" +
+      "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+      "<title>" + esc(title) + "</title><style>" +
+      "body{margin:0;font-family:'Microsoft YaHei',sans-serif;background:#0b0824;color:#fff}" +
+      ".slide{min-height:100vh;box-sizing:border-box;padding:8vh 10vw;display:none;flex-direction:column;justify-content:center}" +
+      ".slide.on{display:flex}.slide h1{font-size:44px;margin:0 0 24px}.slide div{font-size:22px;line-height:1.8;white-space:pre-wrap}" +
+      ".slide footer{margin-top:auto;opacity:.6}.bar{position:fixed;bottom:16px;right:16px}" +
+      "button{font-size:16px;padding:8px 16px;margin-left:8px;cursor:pointer}</style></head><body>" +
+      sections +
+      "<div class=\"bar\"><button onclick=\"go(-1)\">上一页</button><button onclick=\"go(1)\">下一页</button></div>" +
+      "<script type=\"application/json\" id=\"" + PPT_MARK + "\">" + data + "<\/script>" +
+      "<script>var i=0,S=document.querySelectorAll('.slide');" +
+      "function show(){S.forEach(function(e,k){e.classList.toggle('on',k===i)})}" +
+      "function go(d){i=Math.max(0,Math.min(S.length-1,i+d));show()}" +
+      "document.addEventListener('keydown',function(e){if(e.key==='ArrowRight'||e.key===' ')go(1);if(e.key==='ArrowLeft')go(-1)});show();<\/script>" +
+      "</body></html>";
+  }
+  function parsePpt(text) {
+    var m = String(text || "").match(new RegExp("id=\"" + PPT_MARK + "\">([\\s\\S]*?)<\/script>"));
+    if (!m) return null;
+    try {
+      var data = JSON.parse(m[1]);
+      if (data && Array.isArray(data.slides)) return data.slides;
+    } catch (e) {}
+    return null;
+  }
+  function detectType(name, text) {
+    var ext = (String(name || "").split(".").pop() || "").toLowerCase();
+    if (text && text.indexOf(PPT_MARK) >= 0) return "ppt";
+    if (ext === "csv" || ext === "xls") return "sheet";
+    if (ext === "doc" || ext === "html" || ext === "htm") return "doc";
+    return null;
+  }
+
+  /* 文件夹数据 */
+  function folderKey(email) { return "drive_folders_v1:" + String(email || "guest").toLowerCase(); }
+  function normalizeFolders(raw) {
+    var folders = [], seen = {};
+    (raw && Array.isArray(raw.folders) ? raw.folders : []).forEach(function (f) {
+      if (!f || !f.id || !String(f.name || "").trim() || seen[f.id]) return;
+      seen[f.id] = true;
+      folders.push({ id: String(f.id), name: String(f.name).trim().slice(0, 24),
+        icon: f.icon ? String(f.icon) : "folder", desc: f.desc ? String(f.desc).slice(0, 80) : "" });
+    });
+    var assign = {};
+    var ra = raw && raw.assign && typeof raw.assign === "object" ? raw.assign : {};
+    Object.keys(ra).forEach(function (fid) { if (seen[ra[fid]]) assign[fid] = String(ra[fid]); });
+    return { folders: folders, assign: assign };
+  }
+
+  var core = { serializeDoc: serializeDoc, parseDoc: parseDoc, serializeSheet: serializeSheet,
+    parseSheetHtml: parseSheetHtml, parseCsv: parseCsv, serializeCsv: serializeCsv,
+    serializePpt: serializePpt, parsePpt: parsePpt, detectType: detectType,
+    evalFormula: evalFormula, normalizeFolders: normalizeFolders, folderKey: folderKey };
+  if (typeof window !== "undefined") window.__driveEditorCore = core;
+  if (typeof module !== "undefined" && module.exports) { module.exports = core; return; }
+  if (typeof document === "undefined") return;
+
+  /* ================= UI ================= */
+  function bridge() { return window.__driveBridge || {}; }
+  function toast(m) { if (bridge().showToast) bridge().showToast(m); }
+  function email() { return bridge().getEmail ? bridge().getEmail() : "guest"; }
+  function icon(name) {
+    var svg = window.SVG_ICONS && window.SVG_ICONS[name];
+    return svg ? '<span class="svg-ico">' + svg + "</span>" : "";
+  }
+
+  var folderData = { folders: [], assign: {} };
+  var currentFolderId = null;
+  var lastPrivateFiles = [];
+
+  function loadFolders() {
+    try { folderData = normalizeFolders(JSON.parse(localStorage.getItem(folderKey(email())) || "null")); }
+    catch (e) { folderData = { folders: [], assign: {} }; }
+  }
+  function saveFolders() {
+    try { localStorage.setItem(folderKey(email()), JSON.stringify(folderData)); } catch (e) {}
+  }
+
+  /* ---------- 文件夹渲染（私人网盘，文件夹与文件同网格混排） ---------- */
+  function fileCard(f) {
+    var b = bridge();
+    var card = document.createElement("div");
+    card.className = "drive-card";
+    card.dataset.fileId = f.id;
+    var type = detectType(f.name, "");
+    card.innerHTML =
+      '<div class="drive-card-icon">' + (b.getFileIcon ? b.getFileIcon(f.name, f.mime) : "") + "</div>" +
+      '<div class="drive-card-name" title="' + esc(f.name) + '">' + esc(f.name) + "</div>" +
+      '<div class="drive-card-meta">' + (b.fmtSize ? b.fmtSize(f.size || 0) : "") + " · " +
+        (b.fmtTime ? b.fmtTime(f.uploadedAt) : "") + "</div>" +
+      '<div class="drive-card-actions">' +
+        (type ? '<button type="button" class="action-btn btn-accent" data-act="edit">编辑</button>' : "") +
+        '<button type="button" class="action-btn" data-act="prev">预览</button>' +
+        '<button type="button" class="action-btn" data-act="menu">⋯</button>' +
+      "</div>";
+    card.querySelector('[data-act="prev"]').addEventListener("click", function () { b.previewDriveFile(f); });
+    var editBtn = card.querySelector('[data-act="edit"]');
+    if (editBtn) editBtn.addEventListener("click", function () { openEditor(f); });
+    card.querySelector('[data-act="menu"]').addEventListener("click", function () { fileMenu(f); });
+    card.addEventListener("dblclick", function () { type ? openEditor(f) : b.previewDriveFile(f); });
+    attachDrag(card, f);
+    return card;
+  }
+
+  function folderCard(folder) {
+    var count = lastPrivateFiles.filter(function (f) { return folderData.assign[f.id] === folder.id; }).length;
+    var card = document.createElement("div");
+    card.className = "drive-card drive-folder-card";
+    card.dataset.folderId = folder.id;
+    card.innerHTML =
+      '<div class="drive-card-icon drive-folder-icon">' + icon(folder.icon || "folder") + "</div>" +
+      '<div class="drive-card-name">' + esc(folder.name) + "</div>" +
+      '<div class="drive-card-meta">' + count + " 个文件" + (folder.desc ? " · " + esc(folder.desc) : "") + "</div>" +
+      '<div class="drive-card-actions"><button type="button" class="action-btn" data-act="fmenu">⋯</button></div>';
+    card.addEventListener("click", function (e) {
+      if (e.target.closest("[data-act]") || card.dataset.dragMoved) return;
+      currentFolderId = folder.id;
+      renderPrivate();
+    });
+    card.querySelector('[data-act="fmenu"]').addEventListener("click", function (e) {
+      e.stopPropagation(); folderMenu(folder);
+    });
+    return card;
+  }
+
+  function renderPrivate(files) {
+    if (Array.isArray(files)) lastPrivateFiles = files;
+    loadFolders();
+    var container = document.getElementById("drivePrivateList");
+    if (!container) return;
+    container.className = "drive-grid";
+    container.innerHTML = "";
+    if (currentFolderId && !folderData.folders.some(function (f) { return f.id === currentFolderId; })) {
+      currentFolderId = null;
+    }
+    if (currentFolderId) {
+      var cur = folderData.folders.filter(function (f) { return f.id === currentFolderId; })[0];
+      var back = document.createElement("div");
+      back.className = "drive-card drive-back-card";
+      back.innerHTML = '<div class="drive-card-icon">' + icon("arrow-left") + "</div>" +
+        '<div class="drive-card-name">返回全部文件</div>' +
+        '<div class="drive-card-meta">当前文件夹：' + esc(cur.name) + "</div>";
+      back.addEventListener("click", function () { currentFolderId = null; renderPrivate(); });
+      container.appendChild(back);
+      lastPrivateFiles.filter(function (f) { return folderData.assign[f.id] === currentFolderId; })
+        .forEach(function (f) { container.appendChild(fileCard(f)); });
+      return;
+    }
+    folderData.folders.forEach(function (folder) { container.appendChild(folderCard(folder)); });
+    lastPrivateFiles.filter(function (f) { return !folderData.assign[f.id]; })
+      .forEach(function (f) { container.appendChild(fileCard(f)); });
+    var add = document.createElement("div");
+    add.className = "drive-card drive-new-folder-card";
+    add.innerHTML = '<div class="drive-card-icon">' + icon("plus") + "</div>" +
+      '<div class="drive-card-name">新建文件夹</div>' +
+      '<div class="drive-card-meta">长按文件卡拖进来</div>';
+    add.addEventListener("click", function () { editFolder(null); });
+    container.appendChild(add);
+    if (!lastPrivateFiles.length && !folderData.folders.length) {
+      var empty = document.createElement("div");
+      empty.className = "empty-state";
+      empty.textContent = "暂无私人文件，上传或新建一个文档试试。";
+      container.appendChild(empty);
+    }
+  }
+  window.__driveFoldersRender = renderPrivate;
+
+  var FOLDER_ICONS = ["folder", "star", "heart", "book", "music", "image", "video", "calendar", "palette", "globe"];
+  function editFolder(folder) {
+    var name = prompt("文件夹名字：", folder ? folder.name : "");
+    if (name == null) return;
+    name = name.trim();
+    if (!name) return toast("名字不能为空");
+    var desc = prompt("描述（可留空）：", folder ? folder.desc : "");
+    if (desc == null) desc = folder ? folder.desc : "";
+    var iconName = prompt("图标（" + FOLDER_ICONS.join(" / ") + "）：", folder ? folder.icon : "folder");
+    if (iconName == null || FOLDER_ICONS.indexOf(iconName.trim()) < 0) iconName = folder ? folder.icon : "folder";
+    if (folder) { folder.name = name; folder.desc = desc; folder.icon = iconName.trim(); }
+    else folderData.folders.push({ id: "df" + Date.now().toString(36), name: name, desc: desc, icon: iconName.trim() });
+    saveFolders(); renderPrivate();
+  }
+  function folderMenu(folder) {
+    var choice = prompt("文件夹「" + folder.name + "」\n输入 1 编辑，2 删除（文件回到全部文件）：", "");
+    if (choice === "1") editFolder(folder);
+    else if (choice === "2") {
+      if (!confirm("删除文件夹「" + folder.name + "」？里面的文件不会被删除。")) return;
+      folderData.folders = folderData.folders.filter(function (f) { return f.id !== folder.id; });
+      Object.keys(folderData.assign).forEach(function (fid) {
+        if (folderData.assign[fid] === folder.id) delete folderData.assign[fid];
+      });
+      if (currentFolderId === folder.id) currentFolderId = null;
+      saveFolders(); renderPrivate();
+    }
+  }
+  function fileMenu(f) {
+    var b = bridge();
+    var lines = ["文件「" + f.name + "」", "1 下载  2 复制外链  3 移动到文件夹  4 移出文件夹  5 删除"];
+    var choice = prompt(lines.join("\n") + "\n输入数字：", "");
+    if (choice === "1") b.downloadDriveFile(f.id);
+    else if (choice === "2") b.copyDriveShareLink(f);
+    else if (choice === "3") {
+      if (!folderData.folders.length) return toast("先新建一个文件夹");
+      var list = folderData.folders.map(function (x, i) { return (i + 1) + ". " + x.name; }).join("\n");
+      var idx = Number(prompt("移动到哪个文件夹？\n" + list, "")) - 1;
+      if (folderData.folders[idx]) {
+        folderData.assign[f.id] = folderData.folders[idx].id;
+        saveFolders(); renderPrivate(); toast("已移入「" + folderData.folders[idx].name + "」");
+      }
+    } else if (choice === "4") {
+      delete folderData.assign[f.id]; saveFolders(); renderPrivate();
+    } else if (choice === "5") b.deleteDriveFile(f.id);
+  }
+
+  /* 拖拽：桌面按住拖 / 移动端长按 350ms 拖 */
+  function attachDrag(card, f) {
+    var startX, startY, timer = null, dragging = false, clone = null, pointerId = null;
+    card.addEventListener("pointerdown", function (e) {
+      if (e.target.closest("button")) return;
+      startX = e.clientX; startY = e.clientY; pointerId = e.pointerId;
+      if (e.pointerType === "touch") {
+        timer = setTimeout(function () { begin(e); }, 350);
+      }
+    });
+    card.addEventListener("pointermove", function (e) {
+      if (e.pointerId !== pointerId) return;
+      if (!dragging && e.pointerType !== "touch" &&
+          Math.hypot(e.clientX - startX, e.clientY - startY) > 8) begin(e);
+      if (dragging && clone) {
+        clone.style.left = (e.clientX - 60) + "px";
+        clone.style.top = (e.clientY - 30) + "px";
+        highlight(e.clientX, e.clientY);
+      }
+      if (timer && Math.hypot(e.clientX - startX, e.clientY - startY) > 12) {
+        clearTimeout(timer); timer = null;
+      }
+    });
+    function end(e) {
+      if (timer) { clearTimeout(timer); timer = null; }
+      if (!dragging) return;
+      dragging = false;
+      var target = folderAt(e.clientX, e.clientY);
+      if (clone) clone.remove(); clone = null;
+      clearHighlight();
+      card.dataset.dragMoved = "1";
+      setTimeout(function () { delete card.dataset.dragMoved; }, 300);
+      if (target) {
+        folderData.assign[f.id] = target;
+        saveFolders(); renderPrivate();
+        var folder = folderData.folders.filter(function (x) { return x.id === target; })[0];
+        toast("已移入「" + (folder ? folder.name : "文件夹") + "」");
+      }
+    }
+    card.addEventListener("pointerup", end);
+    card.addEventListener("pointercancel", end);
+    function begin(e) {
+      dragging = true;
+      if (navigator.vibrate) navigator.vibrate(30);
+      clone = card.cloneNode(true);
+      clone.className = "drive-card drive-drag-clone";
+      clone.style.left = (e.clientX - 60) + "px";
+      clone.style.top = (e.clientY - 30) + "px";
+      document.body.appendChild(clone);
+      try { card.setPointerCapture(pointerId); } catch (err) {}
+    }
+    function folderAt(x, y) {
+      var el = document.elementFromPoint(x, y);
+      var fc = el && el.closest ? el.closest(".drive-folder-card") : null;
+      return fc ? fc.dataset.folderId : null;
+    }
+    function highlight(x, y) {
+      var id = folderAt(x, y);
+      document.querySelectorAll(".drive-folder-card").forEach(function (c) {
+        c.classList.toggle("drive-drop-hot", c.dataset.folderId === id);
+      });
+    }
+    function clearHighlight() {
+      document.querySelectorAll(".drive-drop-hot").forEach(function (c) { c.classList.remove("drive-drop-hot"); });
+    }
+  }
+
+  /* ---------- 上传 / 保存 ---------- */
+  function textToBase64(text) {
+    var bytes = new TextEncoder().encode(text), bin = "";
+    for (var i = 0; i < bytes.length; i += 0x8000) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    }
+    return btoa(bin);
+  }
+  async function uploadText(name, mime, visibility, text) {
+    var size = new TextEncoder().encode(text).length;
+    if (size > 2.5 * 1024 * 1024) throw new Error("文件超过 2.5 MB 上限");
+    var res = await bridge().callAuthApi({ action: "drive_upload", name: name, size: size,
+      mime: mime, visibility: visibility, dataBase64: textToBase64(text) });
+    if (!res.ok || !res.data || !res.data.ok) {
+      throw new Error((res.data && res.data.error) || "上传失败");
+    }
+    return res.data;
+  }
+  async function saveOver(oldMeta, name, mime, text) {
+    var vis = oldMeta.visibility === "public" ? "public" : "private";
+    var data;
+    try {
+      data = await uploadText(name, mime, vis, text);
+    } catch (e) {
+      if (String(e.message).indexOf("最多") >= 0 && oldMeta.id) {
+        await bridge().callAuthApi({ action: "drive_delete", id: oldMeta.id });
+        data = await uploadText(name, mime, vis, text);
+        return finishSave(oldMeta, data, true);
+      }
+      throw e;
+    }
+    return finishSave(oldMeta, data, false);
+  }
+  async function finishSave(oldMeta, data, oldDeleted) {
+    var newMeta = data.file;
+    if (oldMeta.id && !oldDeleted) {
+      var del = await bridge().callAuthApi({ action: "drive_delete", id: oldMeta.id });
+      if (del.data && del.data.ok) data = del.data;
+    }
+    if (oldMeta.id && folderData.assign[oldMeta.id]) {
+      folderData.assign[newMeta.id] = folderData.assign[oldMeta.id];
+      delete folderData.assign[oldMeta.id];
+      saveFolders();
+    }
+    if (bridge().applyDrivePayload) bridge().applyDrivePayload(data);
+    return newMeta;
+  }
+
+  /* ---------- 新建文件 ---------- */
+  var NEW_TYPES = {
+    doc: { label: "文档", ext: ".doc", mime: "application/msword",
+      make: function (t) { return serializeDoc(t, "<h1>" + esc(t) + "</h1><p>在这里开始写…</p>"); } },
+    sheet: { label: "Excel 表格", ext: ".xls", mime: "application/vnd.ms-excel",
+      make: function (t) {
+        return serializeSheet(t, [["项目", "数量", "单价", "小计"],
+          ["示例", "2", "10", "=B2*C2"], ["", "", "合计", "=SUM(D2:D2)"]]);
+      } },
+    ppt: { label: "PPT 演示", ext: ".html", mime: "text/html",
+      make: function (t) {
+        return serializePpt(t, [
+          { title: t, body: "副标题写在这里", bg: "#17103f" },
+          { title: "第二页", body: "要点一\n要点二\n要点三", bg: "#0d2b45" }
+        ]);
+      } }
+  };
+  async function createFile(type) {
+    var cfg = NEW_TYPES[type];
+    var name = prompt("新建" + cfg.label + "，起个名字：", "未命名" + cfg.label);
+    if (name == null) return;
+    name = name.trim().replace(/[\\/:*?"<>|]/g, "");
+    if (!name) return toast("名字不能为空");
+    if (!name.toLowerCase().endsWith(cfg.ext)) name += cfg.ext;
+    var vis = bridge().getVis ? bridge().getVis() : "private";
+    try {
+      toast("正在创建…");
+      var data = await uploadText(name, cfg.mime, vis, cfg.make(name.replace(/\.[^.]+$/, "")));
+      if (bridge().applyDrivePayload) bridge().applyDrivePayload(data);
+      if (bridge().switchDriveTab) bridge().switchDriveTab(vis);
+      openEditor(data.file);
+    } catch (e) { toast(e.message || "创建失败"); }
+  }
+  window.__driveCreateFile = createFile;
+  window.__driveEditFile = function (f) { openEditor(f); };
+  window.__driveEditable = function (f) { return !!detectType(f.name, ""); };
+
+  /* ---------- 编辑器 ---------- */
+  var editor = null; // {meta, type, dirty, saving, timer, getText, mime}
+  function buildEditorDom() {
+    if (document.getElementById("driveEditorModal")) return;
+    var wrap = document.createElement("div");
+    wrap.className = "modal-backdrop";
+    wrap.id = "driveEditorModal";
+    wrap.innerHTML =
+      '<div class="modal drive-editor-modal">' +
+        '<div class="modal-header"><div class="modal-title" id="driveEditorTitle">编辑</div>' +
+        '<span class="drive-editor-status" id="driveEditorStatus"></span>' +
+        '<button type="button" class="action-btn btn-accent" id="driveEditorSave">保存</button>' +
+        '<button type="button" class="win-btn" id="driveEditorClose" title="关闭">' + icon("x") + "</button></div>" +
+        '<div class="drive-editor-toolbar" id="driveEditorToolbar"></div>' +
+        '<div class="drive-editor-body" id="driveEditorBody"></div>' +
+      "</div>";
+    document.body.appendChild(wrap);
+    document.getElementById("driveEditorClose").addEventListener("click", closeEditor);
+    document.getElementById("driveEditorSave").addEventListener("click", function () { saveEditor(true); });
+    wrap.addEventListener("click", function (e) { if (e.target === wrap) closeEditor(); });
+  }
+  function setStatus(s) {
+    var el = document.getElementById("driveEditorStatus");
+    if (el) el.textContent = s;
+  }
+  function markDirty() {
+    if (!editor) return;
+    editor.dirty = true;
+    setStatus("未保存");
+    clearTimeout(editor.timer);
+    editor.timer = setTimeout(function () { saveEditor(false); }, 8000);
+  }
+  async function saveEditor(manual) {
+    if (!editor || editor.saving || (!editor.dirty && !manual)) return;
+    editor.saving = true;
+    setStatus("保存中…");
+    try {
+      var text = editor.getText();
+      editor.meta = await saveOver(editor.meta, editor.meta.name, editor.mime, text);
+      editor.dirty = false;
+      setStatus("已保存 " + new Date().toLocaleTimeString("zh-CN", { hour12: false }));
+      if (manual) toast("已保存到网盘");
+    } catch (e) {
+      setStatus("保存失败");
+      toast(e.message || "保存失败");
+    } finally { editor.saving = false; }
+  }
+  async function closeEditor() {
+    if (editor && editor.dirty) await saveEditor(false);
+    clearTimeout(editor && editor.timer);
+    editor = null;
+    var m = document.getElementById("driveEditorModal");
+    if (m) m.classList.remove("open");
+  }
+
+  async function openEditor(meta) {
+    buildEditorDom();
+    var modal = document.getElementById("driveEditorModal");
+    var body = document.getElementById("driveEditorBody");
+    var toolbar = document.getElementById("driveEditorToolbar");
+    document.getElementById("driveEditorTitle").textContent = meta.name;
+    body.innerHTML = '<div class="empty-state">正在加载…</div>';
+    toolbar.innerHTML = "";
+    modal.classList.add("open");
+    setStatus("");
+    try {
+      var res = await bridge().callAuthApi({ action: "drive_download", id: meta.id });
+      if (!res.ok || !res.data || !res.data.ok) throw new Error((res.data && res.data.error) || "加载失败");
+      var rec = res.data.file;
+      var bin = atob(rec.dataBase64), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      var text = new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+      var type = detectType(meta.name, text);
+      if (!type) throw new Error("该文件不支持在线编辑");
+      editor = { meta: meta, type: type, dirty: false, saving: false, timer: null,
+        mime: rec.mime || meta.mime || "text/html", getText: null };
+      var title = meta.name.replace(/\.[^.]+$/, "");
+      if (type === "doc") initDocEditor(body, toolbar, title, parseDoc(text));
+      else if (type === "sheet") {
+        var ext = (meta.name.split(".").pop() || "").toLowerCase();
+        initSheetEditor(body, toolbar, title, ext === "csv" ? parseCsv(text) : parseSheetHtml(text), ext);
+      } else initPptEditor(body, toolbar, title, parsePpt(text) || [{ title: title, body: "", bg: "#17103f" }]);
+    } catch (e) {
+      body.innerHTML = '<div class="empty-state">' + esc(e.message || "加载失败") + "</div>";
+    }
+  }
+
+  function toolBtn(label, title, fn) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "action-btn drive-tool-btn";
+    b.textContent = label; b.title = title || label;
+    b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    b.addEventListener("click", fn);
+    return b;
+  }
+
+  function initDocEditor(body, toolbar, title, html) {
+    body.innerHTML = "";
+    var page = document.createElement("div");
+    page.className = "drive-doc-edit";
+    page.contentEditable = "true";
+    page.innerHTML = html;
+    body.appendChild(page);
+    function cmd(c, v) { document.execCommand(c, false, v || null); page.focus(); markDirty(); }
+    [["B", "加粗", function () { cmd("bold"); }],
+     ["I", "斜体", function () { cmd("italic"); }],
+     ["U", "下划线", function () { cmd("underline"); }],
+     ["标题", "大标题", function () { cmd("formatBlock", "h1"); }],
+     ["小标题", "小标题", function () { cmd("formatBlock", "h2"); }],
+     ["正文", "正文段落", function () { cmd("formatBlock", "p"); }],
+     ["• 列表", "无序列表", function () { cmd("insertUnorderedList"); }],
+     ["1. 列表", "有序列表", function () { cmd("insertOrderedList"); }],
+     ["左对齐", "左对齐", function () { cmd("justifyLeft"); }],
+     ["居中", "居中", function () { cmd("justifyCenter"); }],
+     ["右对齐", "右对齐", function () { cmd("justifyRight"); }]
+    ].forEach(function (t) { toolbar.appendChild(toolBtn(t[0], t[1], t[2])); });
+    var sizeSel = document.createElement("select");
+    sizeSel.className = "drive-tool-select";
+    [["2", "小字"], ["3", "正文"], ["4", "大字"], ["5", "特大"]].forEach(function (o) {
+      var opt = document.createElement("option");
+      opt.value = o[0]; opt.textContent = o[1];
+      if (o[0] === "3") opt.selected = true;
+      sizeSel.appendChild(opt);
+    });
+    sizeSel.addEventListener("change", function () { cmd("fontSize", sizeSel.value); });
+    toolbar.appendChild(sizeSel);
+    page.addEventListener("input", markDirty);
+    editor.mime = editor.meta.name.toLowerCase().endsWith(".doc") ? "application/msword" : "text/html";
+    editor.getText = function () { return serializeDoc(title, page.innerHTML); };
+  }
+
+  function initSheetEditor(body, toolbar, title, rows, ext) {
+    if (!rows.length) rows = [[""]];
+    var cols = Math.max.apply(null, rows.map(function (r) { return r.length; }).concat([4]));
+    rows = rows.map(function (r) { var x = r.slice(); while (x.length < cols) x.push(""); return x; });
+    while (rows.length < 10) rows.push(new Array(cols).fill(""));
+
+    body.innerHTML = "";
+    var wrap = document.createElement("div");
+    wrap.className = "drive-sheet-wrap";
+    body.appendChild(wrap);
+
+    function render() {
+      wrap.innerHTML = "";
+      var table = document.createElement("table");
+      table.className = "drive-sheet-table";
+      var head = document.createElement("tr");
+      head.appendChild(document.createElement("th"));
+      for (var c = 0; c < cols; c++) {
+        var th = document.createElement("th");
+        th.textContent = colName(c);
+        head.appendChild(th);
+      }
+      table.appendChild(head);
+      rows.forEach(function (row, r) {
+        var tr = document.createElement("tr");
+        var rh = document.createElement("th");
+        rh.textContent = r + 1;
+        tr.appendChild(rh);
+        row.forEach(function (val, c) {
+          var td = document.createElement("td");
+          var input = document.createElement("input");
+          input.className = "drive-cell";
+          input.value = val;
+          input.dataset.r = r; input.dataset.c = c;
+          if (String(val).charAt(0) === "=") input.title = "公式结果：" + evalFormula(rows, val);
+          input.addEventListener("focus", function () {
+            input.value = rows[r][c];
+            input.select();
+          });
+          input.addEventListener("blur", function () {
+            rows[r][c] = input.value;
+            markDirty(); render();
+          });
+          input.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") input.blur();
+          });
+          td.appendChild(input);
+          if (String(val).charAt(0) === "=") {
+            var res = document.createElement("div");
+            res.className = "drive-cell-result";
+            res.textContent = "= " + evalFormula(rows, val);
+            td.appendChild(res);
+          }
+          tr.appendChild(td);
+        });
+        table.appendChild(tr);
+      });
+      wrap.appendChild(table);
+    }
+    toolbar.appendChild(toolBtn("+ 行", "在末尾加一行", function () {
+      rows.push(new Array(cols).fill("")); markDirty(); render();
+    }));
+    toolbar.appendChild(toolBtn("- 行", "删最后一行", function () {
+      if (rows.length > 1) rows.pop(); markDirty(); render();
+    }));
+    toolbar.appendChild(toolBtn("+ 列", "在末尾加一列", function () {
+      cols++; rows.forEach(function (r) { r.push(""); }); markDirty(); render();
+    }));
+    toolbar.appendChild(toolBtn("- 列", "删最后一列", function () {
+      if (cols > 1) { cols--; rows.forEach(function (r) { r.pop(); }); }
+      markDirty(); render();
+    }));
+    var hint = document.createElement("span");
+    hint.className = "drive-editor-hint";
+    hint.textContent = "公式示例：=SUM(A1:A5)、=AVERAGE(B2:B9)、=B2*C2";
+    toolbar.appendChild(hint);
+    render();
+    editor.mime = ext === "csv" ? "text/csv" : "application/vnd.ms-excel";
+    editor.getText = function () {
+      var clean = rows.map(function (r) { return r.slice(); });
+      while (clean.length > 1 && clean[clean.length - 1].every(function (v) { return v === ""; })) clean.pop();
+      return ext === "csv" ? serializeCsv(clean) : serializeSheet(title, clean);
+    };
+  }
+
+  var PPT_BGS = ["#17103f", "#0d2b45", "#123524", "#3d1030", "#40260a", "#101014", "#f5f0e6"];
+  function initPptEditor(body, toolbar, title, slides) {
+    var cur = 0;
+    body.innerHTML = "";
+    var layout = document.createElement("div");
+    layout.className = "drive-ppt-layout";
+    var list = document.createElement("div");
+    list.className = "drive-ppt-list";
+    var stage = document.createElement("div");
+    stage.className = "drive-ppt-stage";
+    layout.appendChild(list); layout.appendChild(stage);
+    body.appendChild(layout);
+
+    function render() {
+      list.innerHTML = "";
+      slides.forEach(function (s, i) {
+        var item = document.createElement("button");
+        item.type = "button";
+        item.className = "drive-ppt-thumb" + (i === cur ? " active" : "");
+        item.style.background = s.bg || "#17103f";
+        item.textContent = (i + 1) + ". " + (s.title || "无标题");
+        item.addEventListener("click", function () { cur = i; render(); });
+        list.appendChild(item);
+      });
+      var s = slides[cur];
+      stage.innerHTML = "";
+      stage.style.background = s.bg || "#17103f";
+      stage.classList.toggle("light", s.bg === "#f5f0e6");
+      var t = document.createElement("input");
+      t.className = "drive-ppt-title";
+      t.value = s.title; t.placeholder = "标题";
+      t.addEventListener("input", function () { s.title = t.value; markDirty(); renderListOnly(); });
+      var b = document.createElement("textarea");
+      b.className = "drive-ppt-body";
+      b.value = s.body; b.placeholder = "正文，每行一个要点";
+      b.addEventListener("input", function () { s.body = b.value; markDirty(); });
+      stage.appendChild(t); stage.appendChild(b);
+    }
+    function renderListOnly() {
+      Array.from(list.children).forEach(function (el, i) {
+        el.textContent = (i + 1) + ". " + (slides[i].title || "无标题");
+      });
+    }
+    toolbar.appendChild(toolBtn("+ 新页", "添加一页", function () {
+      slides.splice(cur + 1, 0, { title: "新页", body: "", bg: slides[cur].bg });
+      cur++; markDirty(); render();
+    }));
+    toolbar.appendChild(toolBtn("删除本页", "删除当前页", function () {
+      if (slides.length <= 1) return toast("至少保留一页");
+      slides.splice(cur, 1); cur = Math.max(0, cur - 1); markDirty(); render();
+    }));
+    toolbar.appendChild(toolBtn("上移", "本页上移", function () {
+      if (cur > 0) { var x = slides[cur - 1]; slides[cur - 1] = slides[cur]; slides[cur] = x; cur--; markDirty(); render(); }
+    }));
+    toolbar.appendChild(toolBtn("下移", "本页下移", function () {
+      if (cur < slides.length - 1) { var x = slides[cur + 1]; slides[cur + 1] = slides[cur]; slides[cur] = x; cur++; markDirty(); render(); }
+    }));
+    PPT_BGS.forEach(function (bg) {
+      var sw = document.createElement("button");
+      sw.type = "button"; sw.className = "drive-bg-swatch"; sw.style.background = bg; sw.title = "背景色";
+      sw.addEventListener("click", function () { slides[cur].bg = bg; markDirty(); render(); });
+      toolbar.appendChild(sw);
+    });
+    toolbar.appendChild(toolBtn("放映", "全屏预览", function () {
+      var html = serializePpt(title, slides);
+      var url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+      window.open(url, "_blank", "noopener");
+      setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    }));
+    render();
+    editor.mime = "text/html";
+    editor.getText = function () { return serializePpt(title, slides); };
+  }
+})();
+
   </script>
 </body>
 </html>
