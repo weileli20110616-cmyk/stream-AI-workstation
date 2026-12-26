@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261226.1845" />
+  <meta name="app-version" content="20261226.1900" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -9927,7 +9927,7 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
 
         async function fetchClaudeReply(text) {
           try {
-            const { ok, data } = await callAuthApi({
+            const { ok, status, data } = await callAuthApi({
               action: "claude_chat",
               message: text.slice(0, 1000),
               history: chatHistory.slice(-10)
@@ -9941,7 +9941,15 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
             if (data && data.code === "rate_limited") {
               return { text: data.error || "发送太快了，请稍后再试。", triggerBan: false };
             }
-            return fallbackReply();
+            // 明确报出失败原因（不再静默回退整活句），方便站长定位配置问题
+            const code = (data && data.code) || ("http_" + status);
+            const hints = {
+              not_configured: "（系统提示：后端还没读到 DEEPSEEK_API_KEY 环境变量。站长请确认 Netlify 已保存该变量，并重新部署一次后端使其生效。）",
+              disabled: "（系统提示：管理员已在后台关闭 Claude 模拟器共享 API。）",
+              upstream: "（系统提示：DeepSeek 上游调用失败，常见原因是 Key 无效或余额不足。站长请检查 Netlify 里的 Key 与 DeepSeek 账户余额。）"
+            };
+            if (status === 401) return { text: "（系统提示：登录状态已失效，请重新登录后再试。）", triggerBan: false };
+            return { text: hints[code] || ("（系统提示：服务暂时不可用，错误码 " + code + "，请稍后再试。）"), triggerBan: false };
           } catch (_) {
             return fallbackReply();
           }
