@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261226.1900" />
+  <meta name="app-version" content="20261226.1920" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -3373,8 +3373,8 @@ textarea:focus,
   padding: 0;
 }
 .claude-send-btn {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: #d97757;
+  color: #fff;
   box-shadow: none;
 }
 .claude-send-btn:hover:not(:disabled) { filter: brightness(1.06); }
@@ -4620,6 +4620,11 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
 .bg-crop-tab small { display:block; margin-top:2px; font-size:11px; opacity:0.75; }
 .bg-crop-tab.active { background:rgba(255,255,255,0.20); border-color:#fff;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,0.55); }
+
+/* Claude 模拟器专属金色：标签小方块 + 发送按钮，不随主题/文字颜色变化 */
+body.mode-claude .tab-dot { background: #d97757 !important; box-shadow: none !important; }
+body.mode-claude .claude-send-btn { background: #d97757 !important; color: #fff !important; }
+body.mode-claude .claude-send-btn:disabled { background: #464540 !important; color: #8c8b83 !important; }
 
 </style>
 </head>
