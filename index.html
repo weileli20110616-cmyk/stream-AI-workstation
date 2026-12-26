@@ -4024,7 +4024,14 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
 
 /* ===== 每日六科 ===== */
 /* 每日六科 */
+.dir-folders-host .quick-card{position:relative}
+.dir-folders-host .tf-card-menu-btn{opacity:.55}
+.dir-folders-host .quick-card:hover .tf-card-menu-btn{opacity:1}
 .quiz-subject-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 10px}
+.quiz-diff-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.quiz-diff-label{font-size:13px;color:var(--text-2);margin-right:2px}
+.quiz-diff-btn{padding:6px 14px;border-radius:999px;border:1px solid var(--border-soft);background:transparent;color:var(--text-2);font-size:13px;cursor:pointer;font-family:inherit}
+.quiz-diff-btn.active{background:var(--accent-grad);color:#fff;border-color:transparent;font-weight:600}
 .quiz-subject-tab{padding:7px 14px;border-radius:8px;border:1px solid var(--border-soft);background:transparent;color:var(--text-2);font-size:13.5px;cursor:pointer;font-family:inherit}
 .quiz-subject-tab.active{background:var(--accent-grad);color:#fff;border-color:transparent;font-weight:600}
 .quiz-subject-tab.right{color:#6ee7b7}.quiz-subject-tab.wrong{color:#fda4af}
@@ -5731,13 +5738,19 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
           <div class="glass-panel" style="margin-bottom:14px;">
             <div class="panel-title">
               <span>1. 解析目录</span>
-              <small>下方附完整支持站点对照表</small>
+              <small>本地解析 · 不调用后端</small>
             </div>
             <div class="novel-row">
               <input type="url" class="novel-input" id="novelUrlInput" placeholder="粘贴小说目录页或章节链接，例如 https://ishuku.net/books/..." />
               <button type="button" class="action-btn btn-accent" id="novelParseBtn">解析目录</button>
             </div>
             <div id="novelBookMeta" style="margin-top:10px;font-size:12.5px;color:var(--text-2);display:none;"></div>
+            <div style="margin-top:12px;font-size:12.5px;color:var(--text-2);line-height:1.6;">本地解析：浏览器直接抓取并解析，不调用本站后端、不耗云端积分。部分站点禁止跨站读取（CORS），直连失败时请打开原页面复制目录页/章节页的网页源码或正文，粘贴到下面本地解析。</div>
+            <textarea id="novelPasteInput" class="novel-input" rows="4" style="width:100%;margin-top:8px;resize:vertical;" placeholder="粘贴目录页源码（含章节链接）或单章正文，本地解析"></textarea>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <button type="button" class="action-btn" id="novelPasteTocBtn">粘贴内容解析目录</button>
+              <button type="button" class="action-btn" id="novelPasteChapterBtn">粘贴内容作为一章</button>
+            </div>
           </div>
 
           <div class="glass-panel" style="margin-bottom:14px;">
@@ -9519,7 +9532,6 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
 
       // ---------- 网页版小说下载 + AI 翻译 + 纯 JS EPUB 打包 ----------
       (function initNovelDownloader() {
-        const NOVEL_API = "https://winsearch-api.netlify.app/.netlify/functions/novel";
         const urlInput = document.getElementById("novelUrlInput");
         const parseBtn = document.getElementById("novelParseBtn");
         const metaEl = document.getElementById("novelBookMeta");
@@ -9537,34 +9549,103 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         const progressText = document.getElementById("novelProgressText");
         const progressFill = document.getElementById("novelProgressFill");
         const logEl = document.getElementById("novelLog");
-
-        const nState = {
-          title: "",
-          author: "",
-          chapters: [],
-          results: [],
-          running: false,
-          paused: false,
-          stopped: false
-        };
-
+        const nState = { title: "", author: "", chapters: [], results: [], running: false, paused: false, stopped: false };
         function addLog(line) {
           logEl.textContent = (logEl.textContent ? logEl.textContent + "\n" : "") + line;
           logEl.scrollTop = logEl.scrollHeight;
         }
-
-        async function callNovelApi(payload) {
-          const token = getSavedToken();
-          const headers = { "Content-Type": "application/json" };
-          if (token) headers["Authorization"] = `Bearer ${token}`;
-          const resp = await fetch(NOVEL_API, {
-            method: "POST",
-            headers,
-            body: JSON.stringify(payload)
+        // 本地小说解析：浏览器 fetch + DOMParser，不调用本站后端 novel 函数
+        function novelCleanText(t) {
+          return String(t || "").replace(/\u00a0/g, " ").replace(/[ \t]+/g, " ")
+            .split(/\n+/).map((x) => x.trim()).filter(Boolean).join("\n\n");
+        }
+        function novelParseDoc(html, baseUrl) {
+          return new DOMParser().parseFromString(html, "text/html");
+        }
+        function novelTitleOf(doc) {
+          const og = doc.querySelector('meta[property="og:novel:book_name"],meta[property="og:title"]');
+          if (og && og.content) return og.content.trim();
+          const h1 = doc.querySelector("h1");
+          if (h1 && h1.textContent.trim()) return h1.textContent.trim();
+          return (doc.title || "").split(/[-_|]/)[0].trim() || "未命名小说";
+        }
+        function novelAuthorOf(doc) {
+          const og = doc.querySelector('meta[property="og:novel:author"],meta[name="author"]');
+          if (og && og.content) return og.content.trim();
+          const m = (doc.body ? doc.body.textContent : "").match(/作者[:：]\s*([^\s，。]{1,20})/);
+          return m ? m[1] : "";
+        }
+        function novelTocFromDoc(doc, baseUrl) {
+          const seen = new Set(); const chapters = [];
+          doc.querySelectorAll("a[href]").forEach((a) => {
+            const title = (a.textContent || "").trim().replace(/\s+/g, " ");
+            if (!title || title.length > 80) return;
+            if (!/(第\s*[0-9一二三四五六七八九十百千]+\s*[章节回卷]|chapter\s*\d+|序章|楔子|番外|尾声)/i.test(title)) return;
+            let url;
+            try { url = new URL(a.getAttribute("href"), baseUrl).href; } catch (_) { return; }
+            if (seen.has(url)) return;
+            seen.add(url);
+            chapters.push({ title, url });
           });
-          let data = null;
-          try { data = await resp.json(); } catch (_) {}
-          return { ok: resp.ok, status: resp.status, data };
+          return chapters;
+        }
+        function novelChapterFromDoc(doc) {
+          const sels = ["#content","#chaptercontent",".chapter-content","#BookText",".read-content","#htmlContent",".novel-content","article",".content"];
+          let best = "";
+          for (const sel of sels) {
+            doc.querySelectorAll(sel).forEach((el) => {
+              const t = novelCleanText(el.innerText || el.textContent || "");
+              if (t.length > best.length) best = t;
+            });
+            if (best.length > 500) break;
+          }
+          if (best.length < 200 && doc.body) {
+            const clone = doc.body.cloneNode(true);
+            clone.querySelectorAll("script,style,nav,header,footer,a").forEach((el) => el.remove());
+            best = novelCleanText(clone.innerText || clone.textContent || "");
+          }
+          const h = doc.querySelector("h1,h2,.chapter-title,#title");
+          return { title: h ? h.textContent.trim() : novelTitleOf(doc), content: best };
+        }
+        async function novelFetchHtml(url) {
+          let resp;
+          try {
+            resp = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+          } catch (e) {
+            throw new Error("浏览器直连失败（多半是该站禁止跨站读取 CORS）。请改用下方粘贴解析：打开原页面复制源码/正文粘贴进来，本地解析不走后端。");
+          }
+          if (!resp.ok) throw new Error("站点返回 HTTP " + resp.status + "，请检查链接，或改用下方粘贴解析。");
+          const buf = await resp.arrayBuffer();
+          let text = new TextDecoder("utf-8").decode(buf);
+          const m = text.slice(0, 2048).match(/charset=["']?([\w-]+)/i);
+          if (m && /gbk|gb2312|gb18030/i.test(m[1])) {
+            try { text = new TextDecoder("gb18030").decode(buf); } catch (_) {}
+          }
+          return text;
+        }
+        async function callNovelLocal(payload) {
+          if (payload.action === "toc") {
+            const html = await novelFetchHtml(payload.url);
+            const doc = novelParseDoc(html, payload.url);
+            const chapters = novelTocFromDoc(doc, payload.url);
+            if (!chapters.length) {
+              const ch = novelChapterFromDoc(doc);
+              if (ch.content.length > 200) {
+                return { ok: true, data: { ok: true, title: novelTitleOf(doc), author: novelAuthorOf(doc),
+                  chapters: [{ title: ch.title || "正文", url: payload.url }] } };
+              }
+              return { ok: false, data: { ok: false, error: "本地未识别到章节链接。请确认是目录页，或改用下方粘贴解析。" } };
+            }
+            return { ok: true, data: { ok: true, title: novelTitleOf(doc), author: novelAuthorOf(doc), chapters } };
+          }
+          if (payload.action === "chapter") {
+            const html = await novelFetchHtml(payload.url);
+            const doc = novelParseDoc(html, payload.url);
+            const ch = novelChapterFromDoc(doc);
+            if (!ch.content) return { ok: false, data: { ok: false, error: "本地未提取到正文（可能被站点拦截），可改用粘贴解析。" } };
+            return { ok: true, data: { ok: true, title: ch.title, content: ch.content } };
+          }
+          return { ok: false, data: { ok: false, error: "未知操作" } };
         }
 
         function xmlEsc(s) {
@@ -9729,14 +9810,64 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
           showToast("已导出 EPUB");
         }
 
+        function novelSetToc(title, author, chapters, note) {
+          nState.title = title || "未命名小说";
+          nState.author = author || "";
+          nState.chapters = chapters || [];
+          nState.results = [];
+          metaEl.style.display = "block";
+          metaEl.innerHTML = `已识别：<b>${escHtml(nState.title)}</b>${nState.author ? ` · 作者：${escHtml(nState.author)}` : ""} · 共 <b>${nState.chapters.length}</b> 章`;
+          startInput.value = "1";
+          endInput.value = String(Math.min(50, nState.chapters.length));
+          startBtn.disabled = nState.chapters.length === 0;
+          exportTxtBtn.disabled = true;
+          exportEpubBtn.disabled = true;
+          progressFill.style.width = "0%";
+          progressText.textContent = `就绪（共 ${nState.chapters.length} 章）`;
+          logEl.textContent = note || ("解析完成！前 3 章示例：\n" + nState.chapters.slice(0, 3).map((c, i) => `${i + 1}. ${c.title}`).join("\n"));
+        }
+        const pasteInput = document.getElementById("novelPasteInput");
+        const pasteTocBtn = document.getElementById("novelPasteTocBtn");
+        const pasteChapterBtn = document.getElementById("novelPasteChapterBtn");
+        if (pasteTocBtn) pasteTocBtn.addEventListener("click", () => {
+          const raw = (pasteInput.value || "").trim();
+          if (!raw) return showToast("请先粘贴目录页源码");
+          const base = urlInput.value.trim() || location.href;
+          const doc = novelParseDoc(raw, base);
+          const chapters = novelTocFromDoc(doc, base);
+          if (!chapters.length) return showToast("粘贴内容里没识别到章节链接，请粘贴目录页源码");
+          novelSetToc(novelTitleOf(doc), novelAuthorOf(doc), chapters, "粘贴内容本地解析完成，共 " + chapters.length + " 章。下载时浏览器将直连各章；若站点拦截 CORS，单章可用粘贴正文方式逐章添加。");
+          showToast("本地解析完成");
+        });
+        if (pasteChapterBtn) pasteChapterBtn.addEventListener("click", () => {
+          const raw = (pasteInput.value || "").trim();
+          if (!raw) return showToast("请先粘贴章节正文或源码");
+          let title = "粘贴章节", text = raw;
+          if (/<[a-z][\s\S]*>/i.test(raw)) {
+            const doc = novelParseDoc(raw, urlInput.value.trim() || location.href);
+            const ch = novelChapterFromDoc(doc);
+            if (ch.content) { title = ch.title || title; text = ch.content; }
+          } else {
+            const lines = raw.split(/\n+/).map((x) => x.trim()).filter(Boolean);
+            if (lines.length > 1 && lines[0].length <= 60) { title = lines[0]; text = lines.slice(1).join("\n\n"); }
+          }
+          if (!nState.title) nState.title = "粘贴小说";
+          nState.results.push({ title, text: novelCleanText(text) });
+          exportTxtBtn.disabled = false;
+          exportEpubBtn.disabled = false;
+          progressText.textContent = `已本地添加 ${nState.results.length} 章，可导出`;
+          addLog(`[粘贴添加] ${title}（${text.length} 字）`);
+          showToast("已添加一章，可继续粘贴下一章");
+        });
+
         parseBtn.addEventListener("click", async () => {
           const url = urlInput.value.trim();
           if (!url) return showToast("请先粘贴小说链接");
           parseBtn.disabled = true;
           parseBtn.textContent = "解析中...";
-          logEl.textContent = "正在通过云函数解析目录...";
+          logEl.textContent = "正在本地解析目录（浏览器直连，不调用后端）...";
           try {
-            const { ok, data } = await callNovelApi({ action: "toc", url });
+            const { ok, data } = await callNovelLocal({ action: "toc", url });
             if (!ok || !data || !data.ok) {
               logEl.textContent = "解析失败：" + ((data && data.error) || "请检查链接或稍后重试");
               return showToast((data && data.error) || "解析失败");
@@ -9756,7 +9887,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
             progressText.textContent = `就绪（共 ${nState.chapters.length} 章）`;
             logEl.textContent = `解析完成！前 3 章示例：\n` + nState.chapters.slice(0, 3).map((c, i) => `${i + 1}. ${c.title}`).join("\n");
           } catch (_) {
-            logEl.textContent = "网络异常，无法连接 novel 云函数。";
+            logEl.textContent = "本地解析失败：直连被站点拦截（CORS）时，请用下方粘贴解析。";
           } finally {
             parseBtn.disabled = false;
             parseBtn.textContent = "解析目录";
@@ -9790,7 +9921,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
             const ch = slice[i];
             progressText.textContent = `正在处理 ${i + 1} / ${slice.length}：${ch.title}`;
             try {
-              const { ok, data } = await callNovelApi({ action: "chapter", url: ch.url });
+              const { ok, data } = await callNovelLocal({ action: "chapter", url: ch.url });
               if (!ok || !data || !data.ok) {
                 addLog(`[跳过] ${ch.title} — ${(data && data.error) || "抓取失败"}`);
               } else {
@@ -9909,7 +10040,22 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         refresh();
       })();
 
-      // ---------- 随机数生成器 ----------
+      // 本地安全随机（crypto.getRandomValues，不走任何后端）
+      function localRandInt(range) {
+        const max = Math.floor(4294967296 / range) * range;
+        const buf = new Uint32Array(1);
+        let v;
+        do { crypto.getRandomValues(buf); v = buf[0]; } while (v >= max);
+        return v % range;
+      }
+      function localRandFloat() {
+        const buf = new Uint32Array(1);
+        crypto.getRandomValues(buf);
+        return buf[0] / 4294967296;
+      }
+      window.__localRandInt = localRandInt;
+
+      // ---------- 随机数生成器（本地计算） ----------
       (function initRng() {
         const minEl = document.getElementById("rngMinInput");
         const maxEl = document.getElementById("rngMaxInput");
@@ -9947,11 +10093,11 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
           if (unique) {
             const used = new Set();
             while (out.length < count) {
-              const n = Math.floor(Math.random() * range) + lo;
+              const n = localRandInt(range) + lo;
               if (!used.has(n)) { used.add(n); out.push(n); }
             }
           } else {
-            for (let i = 0; i < count; i++) out.push(Math.floor(Math.random() * range) + lo);
+            for (let i = 0; i < count; i++) out.push(localRandInt(range) + lo);
           }
           if (sortEl.checked) out.sort((a, b) => a - b);
           lastResult = out;
@@ -10077,8 +10223,8 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
           resultText.textContent = "旋转中...";
 
           const startAngle = wheelAngle;
-          const extraTurns = (5 + Math.random() * 3) * Math.PI * 2;
-          const targetDelta = extraTurns + Math.random() * Math.PI * 2;
+          const extraTurns = (5 + localRandFloat() * 3) * Math.PI * 2;
+          const targetDelta = extraTurns + localRandFloat() * Math.PI * 2;
           const duration = 3800;
           const startTime = performance.now();
 
@@ -10869,7 +11015,8 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         id: id,
         name: String(f.name).trim().slice(0, 24),
         icon: f.icon ? String(f.icon) : "folder",
-        desc: f.desc ? String(f.desc).slice(0, 80) : ""
+        desc: f.desc ? String(f.desc).slice(0, 80) : "",
+        parent: f.parent ? String(f.parent) : null
       });
     });
     var assign = {};
@@ -10878,6 +11025,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       var fid = rawAssign[toolId];
       if (fid != null && seen[String(fid)]) assign[toolId] = String(fid);
     });
+    folders.forEach(function (f) { if (f.parent && !seen[f.parent]) f.parent = null; });
     return { folders: folders, assign: assign };
   }
 
@@ -10937,9 +11085,15 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
   /* 删除文件夹，里面工具回未分类。返回新数据。 */
   function deleteFolderInData(data, folderId) {
     var next = cloneData(data);
+    var gone = null;
+    next.folders.forEach(function (f) { if (f.id === String(folderId)) gone = f; });
+    var parent = gone ? gone.parent : null;
     next.folders = next.folders.filter(function (f) { return f.id !== String(folderId); });
+    next.folders.forEach(function (f) { if (f.parent === String(folderId)) f.parent = parent; });
     Object.keys(next.assign).forEach(function (toolId) {
-      if (next.assign[toolId] === String(folderId)) delete next.assign[toolId];
+      if (next.assign[toolId] === String(folderId)) {
+        if (parent) next.assign[toolId] = parent; else delete next.assign[toolId];
+      }
     });
     return next;
   }
@@ -10952,7 +11106,8 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       id: String(folder.id),
       name: String(folder.name).trim().slice(0, 24),
       icon: folder.icon ? String(folder.icon) : "folder",
-      desc: folder.desc ? String(folder.desc).trim().slice(0, 80) : ""
+      desc: folder.desc ? String(folder.desc).trim().slice(0, 80) : "",
+      parent: folder.parent ? String(folder.parent) : null
     };
     var idx = -1;
     next.folders.forEach(function (f, i) { if (f.id === clean.id) idx = i; });
@@ -11198,7 +11353,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
     btn.type = "button";
     btn.innerHTML =
       '<span class="tf-new-ico">' + icon("folder-plus") + "</span>" +
-      "<h3>新建文件夹</h3>";
+      "<h3>" + (state.openFolderId ? "新建子文件夹" : "新建文件夹") + "</h3>";
     btn.addEventListener("click", function () { openFolderModal(null, null); });
     return btn;
   }
@@ -11211,7 +11366,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
     bar.appendChild(barInner);
 
     groups.innerHTML = "";
-    var folders = state.data.folders;
+    var folders = state.data.folders.filter(function (f) { return !f.parent; });
     var loose = uncategorizedTools();
 
     /* 文件夹卡与工具卡同一网格混排，不再分区分标题；
@@ -11234,7 +11389,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
     var backBtn = el("button", "tf-back-btn", icon("arrow-left") + "<span>返回全部</span>");
     backBtn.type = "button";
     backBtn.addEventListener("click", function () {
-      state.openFolderId = null;
+      state.openFolderId = folder.parent || null;
       renderFolders();
     });
     backBar.appendChild(backBtn);
@@ -11262,13 +11417,15 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
     head.appendChild(actions);
     groups.appendChild(head);
 
-    if (tools.length) {
-      var grid = el("div", "portal-grid tf-grid");
-      tools.forEach(function (toolId) { if (cards[toolId]) grid.appendChild(cards[toolId]); });
-      groups.appendChild(grid);
-    } else {
+    var childFolders = state.data.folders.filter(function (f) { return f.parent === folder.id; });
+    var grid = el("div", "portal-grid tf-grid");
+    childFolders.forEach(function (f) { grid.appendChild(folderCard(f)); });
+    tools.forEach(function (toolId) { if (cards[toolId]) grid.appendChild(cards[toolId]); });
+    grid.appendChild(newFolderCard());
+    groups.appendChild(grid);
+    if (!tools.length && !childFolders.length) {
       groups.appendChild(el("div", "empty-state",
-        "这个文件夹还是空的。返回后把工具拖进来，或用工具卡右上角的按钮放入。"));
+        "这个文件夹还是空的。返回后把工具拖进来，或用工具卡右上角的按钮放入，也可以新建子文件夹。"));
     }
   }
 
@@ -11321,7 +11478,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       (count ? "里面的 " + count + " 个工具会回到未分类。" : "");
     if (typeof window !== "undefined" && window.confirm && !window.confirm(msg)) return;
     state.data = deleteFolderInData(state.data, folder.id);
-    if (state.openFolderId === folder.id) state.openFolderId = null;
+    if (state.openFolderId === folder.id) state.openFolderId = folder.parent || null;
     persist();
     renderFolders();
     toast("文件夹已删除");
@@ -11502,8 +11659,10 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       modalRefs.name.focus();
       return;
     }
+    var editing = state.editingFolderId ? findFolder(state.editingFolderId) : null;
+    var parentId = editing ? (editing.parent || null) : (state.openFolderId || null);
     var dup = state.data.folders.some(function (f) {
-      return f.name === name && f.id !== state.editingFolderId;
+      return f.name === name && (f.parent || null) === parentId && f.id !== state.editingFolderId;
     });
     if (dup) {
       toast("已有同名文件夹");
@@ -11515,7 +11674,8 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       id: id,
       name: name,
       icon: state.selectedIcon,
-      desc: modalRefs.desc.value
+      desc: modalRefs.desc.value,
+      parent: parentId
     });
     if (!result) return;
     var wasEditing = !!state.editingFolderId;
@@ -12201,6 +12361,7 @@ g12b: {
       const QUIZ_SUBJECTS = ["语文", "数学", "英语", "物理", "化学", "地理"];
       let quizGrade = "g10a";
       let quizSubject = "语文";
+      const QUIZ_DIFFS = [{id:"easy",name:"简单",off:-1},{id:"mid",name:"中等",off:0},{id:"hard",name:"困难",off:1}];
       function quizKey() { return "daily_quiz_v2:" + (currentUserEmail || "guest").toLowerCase(); }
       function quizToday() {
         const d = new Date();
@@ -12212,9 +12373,10 @@ g12b: {
           return {
             days: raw.days && typeof raw.days === "object" ? raw.days : {},
             checkins: Array.isArray(raw.checkins) ? raw.checkins : [],
-            grade: QUIZ_GRADES.some((g) => g.id === raw.grade) ? raw.grade : "g10a"
+            grade: QUIZ_GRADES.some((g) => g.id === raw.grade) ? raw.grade : "g10a",
+            diff: (raw.diff && typeof raw.diff === "object") ? raw.diff : {}
           };
-        } catch (_) { return { days: {}, checkins: [], grade: "g10a" }; }
+        } catch (_) { return { days: {}, checkins: [], grade: "g10a", diff: {} }; }
       }
       function saveQuiz(data) { try { localStorage.setItem(quizKey(), JSON.stringify(data)); } catch (_) {} }
       function quizHash(str) {
@@ -12222,10 +12384,17 @@ g12b: {
         for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); }
         return h >>> 0;
       }
-      function quizQuestion(grade, subject, dateStr) {
-        const bank = (QUIZ_BANK[grade] && QUIZ_BANK[grade][subject]) || [];
+      function quizDiffOf(data, subject) {
+        const d = data && data.diff ? data.diff[subject] : null;
+        return QUIZ_DIFFS.some((x) => x.id === d) ? d : "mid";
+      }
+      function quizQuestion(grade, subject, dateStr, diffId) {
+        const diff = QUIZ_DIFFS.find((x) => x.id === diffId) || QUIZ_DIFFS[1];
+        const gi = QUIZ_GRADES.findIndex((g) => g.id === grade);
+        const eff = QUIZ_GRADES[Math.min(QUIZ_GRADES.length - 1, Math.max(0, gi + diff.off))].id;
+        const bank = (QUIZ_BANK[eff] && QUIZ_BANK[eff][subject]) || [];
         if (!bank.length) return null;
-        return bank[quizHash(dateStr + "|" + grade + "|" + subject) % bank.length];
+        return bank[quizHash(dateStr + "|" + grade + "|" + subject + "|" + diff.id) % bank.length];
       }
       function quizStreak(checkins) {
         const set = new Set(checkins);
@@ -12245,8 +12414,9 @@ g12b: {
         const today = quizToday();
         const dayKey = today + "|" + quizGrade;
         const answers = data.days[dayKey] || {};
-        const doneCount = QUIZ_SUBJECTS.filter((s) => answers[s]).length;
-        const rightCount = QUIZ_SUBJECTS.filter((s) => answers[s] && answers[s].correct).length;
+        const ansOf = (subj) => answers[subj + "|" + quizDiffOf(data, subj)] || answers[subj] || null;
+        const doneCount = QUIZ_SUBJECTS.filter((s) => QUIZ_DIFFS.some((d) => answers[s + "|" + d.id]) || answers[s]).length;
+        const rightCount = QUIZ_SUBJECTS.filter((s) => { const a = ansOf(s); return a && a.correct; }).length;
         const dateLabel = document.getElementById("quizDateLabel");
         if (dateLabel) dateLabel.textContent = today + " · 已答 " + doneCount + "/6 · 答对 " + rightCount + " 题";
         const pill = document.getElementById("quizStreakPill");
@@ -12269,8 +12439,9 @@ g12b: {
         QUIZ_SUBJECTS.forEach((s) => {
           const b = document.createElement("button");
           b.type = "button";
-          const st = answers[s] ? (answers[s].correct ? " ✓" : " ✗") : "";
-          b.className = "quiz-subject-tab" + (s === quizSubject ? " active" : "") + (answers[s] ? (answers[s].correct ? " right" : " wrong") : "");
+          const sa = ansOf(s);
+          const st = sa ? (sa.correct ? " ✓" : " ✗") : "";
+          b.className = "quiz-subject-tab" + (s === quizSubject ? " active" : "") + (sa ? (sa.correct ? " right" : " wrong") : "");
           b.textContent = s + st;
           b.addEventListener("click", () => { quizSubject = s; renderQuiz(); });
           tabs.appendChild(b);
@@ -12281,7 +12452,24 @@ g12b: {
         progress.className = "quiz-progress";
         progress.innerHTML = '<div class="quiz-progress-fill" style="width:' + Math.round(doneCount / 6 * 100) + '%"></div>';
         body.appendChild(progress);
-        const q = quizQuestion(quizGrade, quizSubject, today);
+        const curDiff = quizDiffOf(data, quizSubject);
+        const diffRow = document.createElement("div");
+        diffRow.className = "quiz-diff-row";
+        diffRow.innerHTML = '<span class="quiz-diff-label">' + escHtml(quizSubject) + '难度</span>';
+        QUIZ_DIFFS.forEach((d) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = "quiz-diff-btn" + (d.id === curDiff ? " active" : "");
+          b.textContent = d.name;
+          b.setAttribute("data-quiz-diff", d.id);
+          b.addEventListener("click", () => {
+            const dd = loadQuiz(); dd.diff = dd.diff || {}; dd.diff[quizSubject] = d.id; saveQuiz(dd);
+            renderQuiz();
+          });
+          diffRow.appendChild(b);
+        });
+        body.appendChild(diffRow);
+        const q = quizQuestion(quizGrade, quizSubject, today, curDiff);
         if (!q) {
           const empty = document.createElement("div");
           empty.className = "empty-state";
@@ -12290,8 +12478,8 @@ g12b: {
         } else {
           const card = document.createElement("div");
           card.className = "quiz-card";
-          const ans = answers[quizSubject];
-          card.innerHTML = '<div class="quiz-q-meta">' + escHtml(quizSubject) + " · " + escHtml((QUIZ_GRADES.find((g) => g.id === quizGrade) || {}).name || "") + '</div>' +
+          const ans = answers[quizSubject + "|" + curDiff] || null;
+          card.innerHTML = '<div class="quiz-q-meta">' + escHtml(quizSubject) + " · " + escHtml((QUIZ_GRADES.find((g) => g.id === quizGrade) || {}).name || "") + " · " + escHtml((QUIZ_DIFFS.find((d) => d.id === curDiff) || {}).name || "") + '</div>' +
             '<div class="quiz-q-text">' + escHtml(q.q).replace(/\n/g, "<br>") + "</div>";
           const opts = document.createElement("div");
           opts.className = "quiz-opts";
@@ -12309,12 +12497,13 @@ g12b: {
               const d = loadQuiz();
               const dk = today + "|" + quizGrade;
               d.days[dk] = d.days[dk] || {};
-              if (d.days[dk][quizSubject]) return;
-              d.days[dk][quizSubject] = { choice: i, correct: i === q.a };
-              const done = QUIZ_SUBJECTS.every((s) => d.days[dk][s]);
+              const akey = quizSubject + "|" + curDiff;
+              if (d.days[dk][akey]) return;
+              d.days[dk][akey] = { choice: i, correct: i === q.a };
+              const done = QUIZ_SUBJECTS.every((s) => QUIZ_DIFFS.some((x) => d.days[dk][s + "|" + x.id]));
               if (done && !d.checkins.includes(today)) {
                 d.checkins.push(today);
-                const right = QUIZ_SUBJECTS.filter((s) => d.days[dk][s].correct).length;
+                const right = QUIZ_SUBJECTS.filter((s) => { const a = d.days[dk][s + "|" + quizDiffOf(d, s)]; return a && a.correct; }).length;
                 showToast("今日六科已答完，打卡成功（答对 " + right + "/6）");
               } else {
                 showToast(i === q.a ? "答对了" : "答错了，看解析");
@@ -12330,7 +12519,7 @@ g12b: {
             exp.className = "quiz-exp " + (ans.correct ? "right" : "wrong");
             exp.innerHTML = "<b>" + (ans.correct ? "答对了" : "答错了，正确答案 " + "ABCD"[q.a]) + "</b><br>" + escHtml(q.exp || "");
             card.appendChild(exp);
-            const next = QUIZ_SUBJECTS.find((s) => !answers[s]);
+            const next = QUIZ_SUBJECTS.find((s) => !ansOf(s));
             if (next) {
               const nb = document.createElement("button");
               nb.type = "button";
@@ -13920,6 +14109,364 @@ g12b: {
     editor.getText = function () { return serializePpt(title, slides); };
   }
 })();
+
+
+      // ---------- 通用文件夹：每个二级/三级目录页 ----------
+      // 作用域：portal 主页 / ai-hub / games 游戏 / links 链接（工具箱沿用原文件夹系统，网盘已有文件夹）
+      // 每作用域按邮箱隔离存储，支持嵌套子文件夹、拖拽归类、右上角按钮分配。
+      (function initAllDirFolders() {
+        const SCOPES = [
+          { id: "portal", grids: ["#portalGrid"] },
+          { id: "ai-hub", grids: ["#view-ai-hub .portal-grid"] },
+          { id: "games", grids: ["#gamesDynamicGrid", "#view-games .portal-grid:not(#gamesDynamicGrid)"] },
+          { id: "links", grids: ["#view-links .portal-grid"] }
+        ];
+        function dirEsc(x){return String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+        function dirToast(m){ try{ if(typeof window.showToast==="function"){window.showToast(m);return;} }catch(_){} console.log(m); }
+        const ICONS = ["folder","book","gamepad","wrench","link","music","video","code","globe","chat","drive","palette","star","heart","trophy","file","dice"];
+        function email() { return (typeof currentUserEmail === "string" && currentUserEmail) ? currentUserEmail.toLowerCase() : "guest"; }
+        function key(scope) { return "dir_folders_v1:" + scope + ":" + email(); }
+        function load(scope) {
+          try {
+            const d = JSON.parse(localStorage.getItem(key(scope)) || "{}");
+            return { folders: Array.isArray(d.folders) ? d.folders : [], assign: d.assign && typeof d.assign === "object" ? d.assign : {} };
+          } catch (_) { return { folders: [], assign: {} }; }
+        }
+        function save(scope, data) { try { localStorage.setItem(key(scope), JSON.stringify(data)); } catch (_) {} }
+        function icon(name) {
+          const set = window.SVG_ICONS || {};
+          return set[name] || set.folder || "";
+        }
+        function cardId(card) {
+          if (card.id) return "id:" + card.id;
+          if (card.getAttribute("href")) return "href:" + card.getAttribute("href");
+          const h = card.querySelector("h3");
+          return "t:" + (h ? h.textContent.trim() : card.textContent.trim().slice(0, 40));
+        }
+        const states = {};
+        SCOPES.forEach((cfg) => {
+          const grids = cfg.grids.map((sel) => document.querySelector(sel)).filter(Boolean);
+          if (!grids.length) return;
+          const host = document.createElement("div");
+          host.className = "dir-folders-host";
+          host.setAttribute("data-dir-scope", cfg.id);
+          grids[0].parentNode.insertBefore(host, grids[0]);
+          const st = states[cfg.id] = { cfg, grids, host, openId: null, cards: new Map(), rendering: false };
+          grids.forEach((g) => { g.style.display = "none"; });
+          // 动态卡片（游戏外链等）后出现时重新收集
+          const obs = new MutationObserver(() => {
+            if (st.rendering) return;
+            let fresh = false;
+            grids.forEach((g) => g.querySelectorAll(":scope > .quick-card").forEach((c) => {
+              if (!c.hasAttribute("data-dir-card")) fresh = true;
+            }));
+            if (fresh) render(st);
+          });
+          grids.forEach((g) => obs.observe(g, { childList: true }));
+          render(st);
+        });
+        window.__renderDirFolders = function () { Object.values(states).forEach(render); };
+
+        function collect(st) {
+          st.grids.forEach((g) => {
+            Array.from(g.querySelectorAll(":scope > .quick-card")).forEach((card) => {
+              if (card.classList.contains("tf-folder-card") || card.classList.contains("tf-new-card")) return;
+              const id = cardId(card);
+              card.setAttribute("data-dir-card", id);
+              if (!st.cards.has(id)) st.cards.set(id, card);
+              else if (st.cards.get(id) !== card) st.cards.set(id, card);
+              decorate(st, card, id);
+            });
+          });
+          // 已被外部重渲染移除的卡片清理
+          for (const [id, card] of Array.from(st.cards)) {
+            if (!card.isConnected && !st.host.contains(card)) st.cards.delete(id);
+          }
+        }
+        function decorate(st, card, id) {
+          if (card.hasAttribute("data-dir-decorated")) return;
+          card.setAttribute("data-dir-decorated", "1");
+          card.style.position = card.style.position || "relative";
+          const btn = document.createElement("span");
+          btn.className = "tf-card-menu-btn";
+          btn.setAttribute("role", "button");
+          btn.title = "放入文件夹";
+          btn.innerHTML = icon("folder");
+          btn.addEventListener("pointerdown", (e) => e.stopPropagation());
+          btn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); openAssignMenu(st, id, btn); });
+          card.appendChild(btn);
+          card.addEventListener("pointerdown", (e) => startMaybeDrag(st, e, card, id));
+          card.addEventListener("dragstart", (e) => e.preventDefault());
+        }
+        function childrenOf(data, parentId) {
+          return data.folders.filter((f) => (f.parent || null) === (parentId || null));
+        }
+        function countIn(data, fid) {
+          let n = Object.values(data.assign).filter((x) => x === fid).length;
+          childrenOf(data, fid).forEach((c) => { n += countIn(data, c.id); });
+          return n;
+        }
+        function render(st) {
+          if (st.rendering) return;
+          st.rendering = true;
+          try {
+            collect(st);
+            const data = load(st.cfg.id);
+            if (st.openId && !data.folders.some((f) => f.id === st.openId)) st.openId = null;
+            const open = data.folders.find((f) => f.id === st.openId) || null;
+            st.host.innerHTML = "";
+            if (open) {
+              const bar = document.createElement("div");
+              bar.className = "tf-back-bar";
+              bar.setAttribute("data-dir-drop", "__parent");
+              const back = document.createElement("button");
+              back.type = "button"; back.className = "tf-back-btn";
+              back.innerHTML = icon("arrow-left") + "<span>返回上一级</span>";
+              back.addEventListener("click", () => { st.openId = open.parent || null; render(st); });
+              bar.appendChild(back);
+              const hint = document.createElement("span");
+              hint.className = "tf-hint";
+              hint.textContent = "当前文件夹：" + open.name + "。可新建子文件夹，或把卡片拖到返回条移回上一级。";
+              bar.appendChild(hint);
+              st.host.appendChild(bar);
+            }
+            const grid = document.createElement("div");
+            grid.className = "portal-grid tf-grid";
+            childrenOf(data, st.openId).forEach((f) => grid.appendChild(folderCard(st, data, f)));
+            for (const [id, card] of st.cards) {
+              const at = data.assign[id] || null;
+              if (at === (st.openId || null)) grid.appendChild(card);
+            }
+            grid.appendChild(newCard(st));
+            st.host.appendChild(grid);
+          } finally { st.rendering = false; }
+        }
+        function folderCard(st, data, f) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "quick-card tf-folder-card";
+          btn.setAttribute("data-dir-drop", f.id);
+          btn.innerHTML = '<div class="folder-ico tf-folder-ico">' + icon(f.icon) + '</div>' +
+            '<div class="tf-folder-main"><h3>' + dirEsc(f.name) + "</h3><p>" + dirEsc(f.desc || "暂无描述") + "</p>" +
+            '<div class="tf-folder-meta"><span class="mini-tag">' + countIn(data, f.id) + " 项</span></div></div>" +
+            '<span class="tf-folder-chevron">' + icon("chevron-right") + "</span>";
+          btn.addEventListener("click", () => { st.openId = f.id; render(st); });
+          btn.addEventListener("contextmenu", (e) => { e.preventDefault(); openFolderModal(st, f); });
+          const edit = document.createElement("span");
+          edit.className = "tf-card-menu-btn"; edit.title = "编辑文件夹";
+          edit.innerHTML = icon("pencil");
+          edit.addEventListener("pointerdown", (e) => e.stopPropagation());
+          edit.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); openFolderModal(st, f); });
+          btn.appendChild(edit);
+          return btn;
+        }
+        function newCard(st) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "quick-card tf-new-card";
+          btn.innerHTML = '<span class="tf-new-ico">' + icon("folder-plus") + "</span><h3>" +
+            (st.openId ? "新建子文件夹" : "新建文件夹") + "</h3>";
+          btn.addEventListener("click", () => openFolderModal(st, null));
+          return btn;
+        }
+        // ---- 分配菜单 ----
+        let menuEl = null;
+        function closeMenu() { if (menuEl) menuEl.style.display = "none"; }
+        document.addEventListener("pointerdown", (e) => {
+          if (menuEl && menuEl.style.display !== "none" && !e.target.closest(".tf-menu,.tf-card-menu-btn")) closeMenu();
+        }, true);
+        function openAssignMenu(st, cardKey, anchor) {
+          const data = load(st.cfg.id);
+          if (!menuEl) { menuEl = document.createElement("div"); menuEl.className = "tf-menu"; document.body.appendChild(menuEl); }
+          menuEl.innerHTML = '<div class="tf-menu-title">放入文件夹</div>';
+          const addItem = (label, ico, fn, indent) => {
+            const it = document.createElement("button");
+            it.type = "button"; it.className = "tf-menu-item";
+            it.innerHTML = icon(ico) + '<span class="tf-menu-label">' + dirEsc(label) + "</span>";
+            if (indent) it.style.paddingLeft = (14 + indent * 16) + "px";
+            it.addEventListener("click", () => { closeMenu(); fn(); });
+            menuEl.appendChild(it);
+          };
+          const walk = (parent, depth) => childrenOf(data, parent).forEach((f) => {
+            addItem(f.name, f.icon || "folder", () => assign(st, cardKey, f.id), depth);
+            walk(f.id, depth + 1);
+          });
+          walk(null, 0);
+          if (!data.folders.length) {
+            const e = document.createElement("div"); e.className = "tf-menu-empty"; e.textContent = "还没有文件夹"; menuEl.appendChild(e);
+          }
+          addItem("未分类（移出）", "folder-open", () => assign(st, cardKey, null));
+          addItem("新建文件夹…", "plus", () => openFolderModal(st, null, cardKey));
+          menuEl.style.display = "block"; menuEl.style.visibility = "hidden";
+          const r = anchor.getBoundingClientRect();
+          menuEl.style.left = Math.max(8, Math.min(r.right - menuEl.offsetWidth, window.innerWidth - menuEl.offsetWidth - 8)) + "px";
+          const top = r.bottom + 6;
+          menuEl.style.top = (top + menuEl.offsetHeight > window.innerHeight - 8 ? Math.max(8, r.top - menuEl.offsetHeight - 6) : top) + "px";
+          menuEl.style.visibility = "";
+        }
+        function assign(st, cardKey, fid) {
+          const data = load(st.cfg.id);
+          if (fid) data.assign[cardKey] = fid; else delete data.assign[cardKey];
+          save(st.cfg.id, data);
+          render(st);
+          dirToast(fid ? "已放入文件夹" : "已移出文件夹");
+        }
+        // ---- 新建/编辑弹窗 ----
+        let modalEl = null, modalState = null;
+        function openFolderModal(st, folder, pendingCard) {
+          if (!modalEl) {
+            modalEl = document.createElement("div");
+            modalEl.className = "tf-modal-backdrop";
+            modalEl.innerHTML = '<div class="tf-modal" role="dialog" aria-modal="true">' +
+              '<div class="tf-modal-title" id="dirFolderTitle">新建文件夹</div>' +
+              '<div class="tf-field"><label>名称</label><input class="tf-input" id="dirFolderName" maxlength="24" placeholder="例如：常用、学习、娱乐" /></div>' +
+              '<div class="tf-field"><label>图标</label><div class="tf-icon-picker" id="dirFolderIcons"></div></div>' +
+              '<div class="tf-field"><label>描述（可选）</label><textarea class="tf-input" id="dirFolderDesc" maxlength="80"></textarea></div>' +
+              '<div class="tf-modal-footer"><button type="button" class="tf-btn tf-danger" id="dirFolderDelete">删除</button><span class="tf-spacer"></span>' +
+              '<button type="button" class="tf-btn" id="dirFolderCancel">取消</button>' +
+              '<button type="button" class="tf-btn tf-primary" id="dirFolderSave">保存</button></div></div>';
+            document.body.appendChild(modalEl);
+            modalEl.addEventListener("click", (e) => { if (e.target === modalEl) modalEl.classList.remove("open"); });
+            modalEl.querySelector("#dirFolderCancel").addEventListener("click", () => modalEl.classList.remove("open"));
+            modalEl.querySelector("#dirFolderSave").addEventListener("click", saveFolderModal);
+            modalEl.querySelector("#dirFolderDelete").addEventListener("click", deleteFolderModal);
+          }
+          modalState = { st, folder: folder || null, pendingCard: pendingCard || null, icon: folder ? folder.icon || "folder" : "folder" };
+          modalEl.querySelector("#dirFolderTitle").textContent = folder ? "编辑文件夹" : (st.openId ? "新建子文件夹" : "新建文件夹");
+          modalEl.querySelector("#dirFolderName").value = folder ? folder.name : "";
+          modalEl.querySelector("#dirFolderDesc").value = folder ? folder.desc || "" : "";
+          modalEl.querySelector("#dirFolderDelete").style.display = folder ? "" : "none";
+          renderIconPicker();
+          modalEl.classList.add("open");
+          setTimeout(() => modalEl.querySelector("#dirFolderName").focus(), 30);
+        }
+        function renderIconPicker() {
+          const box = modalEl.querySelector("#dirFolderIcons");
+          box.innerHTML = "";
+          ICONS.forEach((name) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "tf-icon-opt" + (modalState.icon === name ? " selected" : "");
+            b.innerHTML = icon(name); b.title = name;
+            b.addEventListener("click", () => { modalState.icon = name; renderIconPicker(); });
+            box.appendChild(b);
+          });
+        }
+        function saveFolderModal() {
+          const { st, folder, pendingCard } = modalState;
+          const name = modalEl.querySelector("#dirFolderName").value.trim();
+          if (!name) return dirToast("请输入文件夹名称");
+          const data = load(st.cfg.id);
+          const parent = folder ? (folder.parent || null) : (st.openId || null);
+          if (data.folders.some((f) => f.name === name && (f.parent || null) === parent && (!folder || f.id !== folder.id))) {
+            return dirToast("同一目录已有同名文件夹");
+          }
+          const desc = modalEl.querySelector("#dirFolderDesc").value.trim();
+          let fid;
+          if (folder) {
+            const f = data.folders.find((x) => x.id === folder.id);
+            if (f) { f.name = name; f.desc = desc; f.icon = modalState.icon; }
+            fid = folder.id;
+          } else {
+            fid = "df_" + Date.now().toString(36) + Math.floor(Math.random() * 1e6).toString(36);
+            data.folders.push({ id: fid, name, desc, icon: modalState.icon, parent });
+          }
+          if (pendingCard) data.assign[pendingCard] = fid;
+          save(st.cfg.id, data);
+          modalEl.classList.remove("open");
+          render(st);
+          dirToast(folder ? "文件夹已更新" : "文件夹已新建");
+        }
+        function deleteFolderModal() {
+          const { st, folder } = modalState;
+          if (!folder) return;
+          if (!window.confirm("删除文件夹「" + folder.name + "」？里面的卡片和子文件夹会回到上一级。")) return;
+          const data = load(st.cfg.id);
+          data.folders = data.folders.filter((f) => f.id !== folder.id);
+          data.folders.forEach((f) => { if (f.parent === folder.id) f.parent = folder.parent || null; });
+          Object.keys(data.assign).forEach((k) => { if (data.assign[k] === folder.id) {
+            if (folder.parent) data.assign[k] = folder.parent; else delete data.assign[k];
+          }});
+          save(st.cfg.id, data);
+          if (st.openId === folder.id) st.openId = folder.parent || null;
+          modalEl.classList.remove("open");
+          render(st);
+          dirToast("文件夹已删除");
+        }
+        // ---- 拖拽 ----
+        let drag = null, suppressClickUntil = 0;
+        document.addEventListener("click", (e) => {
+          if (Date.now() < suppressClickUntil) { e.preventDefault(); e.stopPropagation(); }
+        }, true);
+        function startMaybeDrag(st, e, card, id) {
+          if (drag || e.isPrimary === false) return;
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          if (e.target.closest && e.target.closest(".tf-card-menu-btn")) return;
+          drag = { st, id, card, x: e.clientX, y: e.clientY, active: false, clone: null, dropEl: null, timer: null, pointerId: e.pointerId, type: e.pointerType || "mouse" };
+          if (drag.type === "touch") {
+            drag.timer = setTimeout(() => { if (drag && !drag.active) beginDrag(e.clientX, e.clientY); }, 350);
+          }
+        }
+        function beginDrag(x, y) {
+          if (!drag || drag.active) return;
+          drag.active = true;
+          if (navigator.vibrate) { try { navigator.vibrate(15); } catch (_) {} }
+          const r = drag.card.getBoundingClientRect();
+          drag.ox = x - r.left; drag.oy = y - r.top;
+          const clone = drag.card.cloneNode(true);
+          clone.classList.add("tf-drag-clone"); clone.removeAttribute("id");
+          clone.style.width = r.width + "px"; clone.style.height = r.height + "px";
+          clone.style.left = r.left + "px"; clone.style.top = r.top + "px";
+          document.body.appendChild(clone);
+          drag.clone = clone;
+          drag.card.classList.add("tf-drag-source");
+          document.body.classList.add("tf-dragging");
+          moveDrag(x, y);
+        }
+        function moveDrag(x, y) {
+          if (!drag || !drag.clone) return;
+          drag.clone.style.left = x - drag.ox + "px";
+          drag.clone.style.top = y - drag.oy + "px";
+          const under = document.elementFromPoint(x, y);
+          const drop = under && under.closest ? under.closest("[data-dir-drop]") : null;
+          if (drop !== drag.dropEl) {
+            if (drag.dropEl) drag.dropEl.classList.remove("tf-drop-hover");
+            drag.dropEl = drop;
+            if (drop) drop.classList.add("tf-drop-hover");
+          }
+        }
+        window.addEventListener("pointermove", (e) => {
+          if (!drag || e.pointerId !== drag.pointerId) return;
+          if (!drag.active) {
+            const d = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
+            if (drag.type === "touch") { if (d > 10) { clearTimeout(drag.timer); drag = null; } return; }
+            if (d >= 8) beginDrag(e.clientX, e.clientY); else return;
+          }
+          if (e.cancelable) e.preventDefault();
+          moveDrag(e.clientX, e.clientY);
+        }, { passive: false });
+        function endDrag(commit) {
+          if (!drag) return;
+          const d = drag; drag = null;
+          clearTimeout(d.timer);
+          if (!d.active) return;
+          suppressClickUntil = Date.now() + 450;
+          document.body.classList.remove("tf-dragging");
+          d.card.classList.remove("tf-drag-source");
+          if (d.dropEl) d.dropEl.classList.remove("tf-drop-hover");
+          if (d.clone) d.clone.remove();
+          if (commit && d.dropEl) {
+            const target = d.dropEl.getAttribute("data-dir-drop");
+            if (target === "__parent") {
+              const data = load(d.st.cfg.id);
+              const open = data.folders.find((f) => f.id === d.st.openId);
+              assign(d.st, d.id, open ? (open.parent || null) : null);
+            } else assign(d.st, d.id, target);
+          }
+        }
+        window.addEventListener("pointerup", (e) => { if (drag && e.pointerId === drag.pointerId) endDrag(true); });
+        window.addEventListener("pointercancel", (e) => { if (drag && e.pointerId === drag.pointerId) endDrag(false); });
+      })();
 
   </script>
 </body>
