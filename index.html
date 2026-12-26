@@ -3,6 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta name="app-version" content="20261226.0745" />
+  <script>
+    window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
+    (function checkAppUpdate(){
+      try {
+        if (!/^https?:$/.test(location.protocol)) return;
+        var url = location.pathname + "?_vcheck=" + Date.now();
+        fetch(url, { cache: "no-store" }).then(function(r){ return r.ok ? r.text() : ""; }).then(function(t){
+          var m = t && t.match(/name="app-version" content="([^"]+)"/);
+          if (!m || m[1] === window.__APP_VERSION__) return;
+          var flag = "app_reloaded_for_" + m[1];
+          if (sessionStorage.getItem(flag)) return;
+          sessionStorage.setItem(flag, "1");
+          location.replace(location.pathname + "?_r=" + Date.now() + location.hash);
+        }).catch(function(){});
+      } catch (_) {}
+    })();
+  </script>
   <title>逍遥不是逍遥王4323的工具站</title>
   <style>
     :root {
@@ -4595,7 +4616,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
             <h1>逍遥不是逍遥王4323的工具站</h1>
             <div class="hero-actions">
               <button type="button" class="action-btn btn-accent hidden" id="openAdminHeroBtn">管理后台</button>
-              <div class="hero-pill">工具 · AI · 游戏 · 网盘</div>
+              <div class="hero-pill">工具 · AI · 游戏 · 网盘 · 版本 <span id="appVersionLabel"></span></div>
             </div>
           </div>
 
@@ -6545,6 +6566,35 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       let onCloudSettingsLoaded = () => {};
       let onAuthLogoutClear = () => {};
 
+
+      // ---------- 记住上次位置（按账号邮箱） ----------
+      window.__navReady = false;
+      window.__navEmail = "";
+      window.__navFolderRestorers = window.__navFolderRestorers || {};
+      function navPosKey(email) { return "nav_pos_v1:" + String(email || "").toLowerCase(); }
+      function readNavPos(email) {
+        try { return JSON.parse(localStorage.getItem(navPosKey(email)) || "null") || {}; } catch (_) { return {}; }
+      }
+      function writeNavPos(patch) {
+        if (!window.__navReady || !window.__navEmail) return;
+        try {
+          const cur = readNavPos(window.__navEmail);
+          const next = Object.assign({}, cur, patch, { ts: Date.now() });
+          if (patch && patch.folders) next.folders = Object.assign({}, cur.folders || {}, patch.folders);
+          localStorage.setItem(navPosKey(window.__navEmail), JSON.stringify(next));
+        } catch (_) {}
+      }
+      window.__saveNavFolder = function (scope, folderId) {
+        const folders = {}; folders[scope] = folderId || null;
+        writeNavPos({ folders });
+      };
+      window.__restoreNavFolders = function (folders) {
+        if (!folders) return;
+        Object.keys(folders).forEach((scope) => {
+          const fn = window.__navFolderRestorers[scope];
+          if (typeof fn === "function") { try { fn(folders[scope] || null); } catch (_) {} }
+        });
+      };
       const VALID_VIEWS = new Set(["portal","tools","ai-hub","games","quiz","tavern","epub","links","novel","rng","wheel","convert","drive","admin","claude","ai"]);
       function viewFromHash(h) {
         const key = String(h || "").replace(/^#/, "");
@@ -6655,6 +6705,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
           
         }
         updateHistory(name, options);
+        writeNavPos({ view: name });
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
       window.addEventListener("popstate", (e) => {
@@ -6775,6 +6826,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       }
       function enterApp(email, isAdmin, ann) {
         currentUserEmail = email;
+        window.currentUserEmail = email;
         applyAdminUI(isAdmin);
         if (ann && typeof renderAnnouncement === "function") renderAnnouncement(ann);
         authScreen.classList.add("hidden");
@@ -6783,16 +6835,27 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         userChip.textContent = email;
         userChip.title = `当前账号：${email}`;
 
-        const initialView = viewFromHash(location.hash);
+        window.__navEmail = String(email || "").toLowerCase();
+        const savedPos = readNavPos(window.__navEmail);
+        const hashView = location.hash ? viewFromHash(location.hash) : "";
+        let initialView = hashView || (VALID_VIEWS.has(savedPos.view) ? savedPos.view : "portal");
+        if (initialView === "admin" && !isCurrentUserAdmin) initialView = "portal";
         showView(initialView, { replace: true });
+        window.__restoreNavFolders(savedPos.folders);
+        window.__navReady = true;
+        writeNavPos({ view: initialView, folders: savedPos.folders || {} });
+        const vLabel = document.getElementById("appVersionLabel");
+        if (vLabel) vLabel.textContent = window.__APP_VERSION__ || "";
       }
 
       async function exitToAuth() {
         try {
           if (getSavedToken()) await callAuthApi({ action: "logout" }, "POST");
         } catch (_) {}
+        window.__navReady = false;
         saveSession("", "");
         currentUserEmail = "";
+        window.currentUserEmail = "";
         applyAdminUI(false);
         onAuthLogoutClear();
         document.body.classList.remove("mode-ai", "mode-claude");
@@ -11045,6 +11108,15 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         return { data: migrated, migrated: true };
       } catch (_) {}
     }
+    if (email && String(email).toLowerCase() !== "guest") {
+      try {
+        var rawGuest = storage.getItem(folderKey("guest"));
+        if (rawGuest != null) {
+          var guestData = normalizeData(JSON.parse(rawGuest));
+          if (guestData.folders.length) { saveDataToStorage(storage, email, guestData); return { data: guestData, migrated: true }; }
+        }
+      } catch (_) {}
+    }
     return { data: { folders: [], assign: {} }, migrated: false };
   }
 
@@ -11123,6 +11195,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       if (typeof currentUserEmail !== "undefined" && currentUserEmail) return String(currentUserEmail);
     } catch (_) {}
     if (typeof window !== "undefined" && window.currentUserEmail) return String(window.currentUserEmail);
+    try { var saved = window.localStorage.getItem("nebula_current_user_v1"); if (saved) return saved; } catch (_) {}
     return "guest";
   }
   function toast(msg) {
@@ -11440,6 +11513,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
     var open = state.openFolderId ? findFolder(state.openFolderId) : null;
     if (open) renderFolderView(bar, groups, cards, open);
     else renderMain(bar, groups, cards);
+    if (typeof window !== "undefined" && window.__saveNavFolder) window.__saveNavFolder("tools", state.openFolderId || null);
   }
 
   /* ================= 分配 / 删除 ================= */
@@ -11917,6 +11991,13 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       else renderFolders();
     };
     window.__toolFoldersCore = core;
+    window.__navFolderRestorers = window.__navFolderRestorers || {};
+    window.__navFolderRestorers.tools = function (id) {
+      if (!state.initialized) initToolFolders();
+      ensureData();
+      state.openFolderId = (id && findFolder(id)) ? id : null;
+      renderFolders();
+    };
   }
   if (typeof module !== "undefined" && module.exports) {
     module.exports = core;
@@ -13577,6 +13658,7 @@ g12b: {
     if (currentFolderId && !folderData.folders.some(function (f) { return f.id === currentFolderId; })) {
       currentFolderId = null;
     }
+    if (window.__saveNavFolder) window.__saveNavFolder("drive", currentFolderId || null);
     if (currentFolderId) {
       var cur = folderData.folders.filter(function (f) { return f.id === currentFolderId; })[0];
       var back = document.createElement("div");
@@ -13608,6 +13690,12 @@ g12b: {
     }
   }
   window.__driveFoldersRender = renderPrivate;
+  window.__navFolderRestorers = window.__navFolderRestorers || {};
+  window.__navFolderRestorers.drive = function (id) {
+    loadFolders();
+    currentFolderId = (id && folderData.folders.some(function (f) { return f.id === id; })) ? id : null;
+    renderPrivate();
+  };
 
   var FOLDER_ICONS = ["folder", "star", "heart", "book", "music", "image", "video", "calendar", "palette", "globe"];
   function editFolder(folder) {
@@ -14112,11 +14200,17 @@ g12b: {
         function dirEsc(x){return String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
         function dirToast(m){ try{ if(typeof window.showToast==="function"){window.showToast(m);return;} }catch(_){} console.log(m); }
         const ICONS = ["folder","book","gamepad","wrench","link","music","video","code","globe","chat","drive","palette","star","heart","trophy","file","dice"];
-        function email() { return (typeof currentUserEmail === "string" && currentUserEmail) ? currentUserEmail.toLowerCase() : "guest"; }
+        function email() {
+          if (window.__navEmail) return window.__navEmail;
+          try { var saved = localStorage.getItem("nebula_current_user_v1"); if (saved) return saved.toLowerCase(); } catch (_) {}
+          return "guest";
+        }
         function key(scope) { return "dir_folders_v1:" + scope + ":" + email(); }
         function load(scope) {
           try {
-            const d = JSON.parse(localStorage.getItem(key(scope)) || "{}");
+            let raw = localStorage.getItem(key(scope));
+            if (raw == null && email() !== "guest") raw = localStorage.getItem("dir_folders_v1:" + scope + ":guest");
+            const d = JSON.parse(raw || "{}");
             return { folders: Array.isArray(d.folders) ? d.folders : [], assign: d.assign && typeof d.assign === "object" ? d.assign : {} };
           } catch (_) { return { folders: [], assign: {} }; }
         }
@@ -14154,6 +14248,14 @@ g12b: {
           render(st);
         });
         window.__renderDirFolders = function () { Object.values(states).forEach(render); };
+        window.__navFolderRestorers = window.__navFolderRestorers || {};
+        Object.values(states).forEach((st) => {
+          window.__navFolderRestorers[st.cfg.id] = function (id) {
+            const data = load(st.cfg.id);
+            st.openId = (id && data.folders.some((f) => f.id === id)) ? id : null;
+            render(st);
+          };
+        });
 
         function collect(st) {
           st.grids.forEach((g) => {
@@ -14227,7 +14329,7 @@ g12b: {
             }
             grid.appendChild(newCard(st));
             st.host.appendChild(grid);
-          } finally { st.rendering = false; }
+          } finally { st.rendering = false; if (window.__saveNavFolder) window.__saveNavFolder(st.cfg.id, st.openId || null); }
         }
         function folderCard(st, data, f) {
           const btn = document.createElement("button");
