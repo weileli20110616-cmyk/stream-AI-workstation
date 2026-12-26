@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261226.1815" />
+  <meta name="app-version" content="20261226.1830" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -5823,6 +5823,7 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
             <button type="button" class="admin-tab" data-admin-tab="announcement">编辑公告</button>
             <button type="button" class="admin-tab" data-admin-tab="messages">留言板收件箱</button>
             <button type="button" class="admin-tab" data-admin-tab="drive">网盘清理</button>
+            <button type="button" class="admin-tab" data-admin-tab="claude">Claude 模拟器</button>
           </div>
 
           <div class="glass-panel admin-pane active" id="adminPane-users">
@@ -5846,6 +5847,23 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
               <button type="button" class="action-btn" id="adminRefreshMsgsBtn">刷新</button>
             </div>
             <div id="adminMessagesList" class="admin-list"></div>
+          </div>
+
+          <div class="glass-panel admin-pane" id="adminPane-claude">
+            <div class="panel-title"><span>Claude 模拟器 · DeepSeek 共享 API（仅管理员）</span></div>
+            <div style="font-size:13px;color:var(--text-2);line-height:1.7;margin-bottom:10px;">
+              所有用户共用站长的一个 DeepSeek API，由后端代理调用，Key 只存在 Netlify 环境变量
+              <b>DEEPSEEK_API_KEY</b> 里，前端不保存、普通用户无任何修改入口。
+              <span id="adminClaudeKeyState">Key 状态：未知（点刷新查看）</span>
+            </div>
+            <label style="display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px;">
+              <input type="checkbox" id="adminClaudeEnabled" checked /> 启用 DeepSeek 回复（关闭后恢复原整活固定回复）
+            </label>
+            <input type="text" class="admin-input" id="adminClaudeModel" placeholder="模型名，例如 deepseek-chat" />
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="action-btn btn-accent" id="adminSaveClaudeBtn">保存设置</button>
+              <button type="button" class="action-btn" id="adminRefreshClaudeBtn">刷新状态</button>
+            </div>
           </div>
 
           <div class="glass-panel admin-pane" id="adminPane-drive">
@@ -9826,6 +9844,7 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
 
         function resetClaude() {
           turnCount = 0;
+          chatHistory = [];
           busy = false;
           setBannedState(false);
           cInput.value = "";
@@ -9843,49 +9862,92 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
           scrollDown();
         }
 
-        function appendAiReply(replyText, triggerBan) {
+        // 原封号小对话（逐字保留）：检测到语法错误时连播这两句再封号
+        const BAN_LINE_1 = "其实你可以用中文的。\n另外不要再按美国时间作息了，\n你该睡觉了。";
+        const BAN_LINE_2 = "好的，我明白你的意思了，正在为你处理——";
+        let chatHistory = [];
+
+        // 界面/动画与原来完全一致：Thinking 850ms -> 逐字 34ms -> 工具栏 -> (封号卡 550ms)
+        // replyPromise 可为字符串或 Promise<{text, triggerBan}>；等待期间保持 Thinking 动画
+        function appendAiReply(replyPromise, triggerBan) {
           const wrap = document.createElement("div");
           wrap.className = "claude-msg-ai";
           wrap.innerHTML = `<div class="claude-thinking"><span class="claude-spin">${STAR_SVG}</span><span>Thinking...</span></div>`;
           cMessages.appendChild(wrap);
           scrollDown();
 
-          setTimeout(() => {
-            wrap.innerHTML = "";
-            const textEl = document.createElement("div");
-            textEl.className = "claude-ai-text";
-            wrap.appendChild(textEl);
+          const startedAt = Date.now();
+          const resolved = Promise.resolve(replyPromise).then((r) =>
+            typeof r === "string" ? { text: r, triggerBan: !!triggerBan } : r);
+          return resolved.then(({ text: replyText, triggerBan: ban }) => new Promise((done) => {
+            const wait = Math.max(0, 850 - (Date.now() - startedAt));
+            setTimeout(() => {
+              wrap.innerHTML = "";
+              const textEl = document.createElement("div");
+              textEl.className = "claude-ai-text";
+              wrap.appendChild(textEl);
 
-            let i = 0;
-            const timer = setInterval(() => {
-              i += 1;
-              textEl.textContent = replyText.slice(0, i);
-              scrollDown();
-              if (i >= replyText.length) {
-                clearInterval(timer);
-                const extra = document.createElement("div");
-                extra.innerHTML = TOOLBAR_HTML;
-                wrap.appendChild(extra);
+              let i = 0;
+              const timer = setInterval(() => {
+                i += 1;
+                textEl.textContent = replyText.slice(0, i);
                 scrollDown();
+                if (i >= replyText.length) {
+                  clearInterval(timer);
+                  const extra = document.createElement("div");
+                  extra.innerHTML = TOOLBAR_HTML;
+                  wrap.appendChild(extra);
+                  scrollDown();
 
-                if (triggerBan) {
-                  setTimeout(() => {
-                    const banWrap = document.createElement("div");
-                    banWrap.innerHTML = BAN_CARD_HTML;
-                    wrap.appendChild(banWrap.firstElementChild);
-                    setBannedState(true);
+                  if (ban) {
+                    setTimeout(() => {
+                      const banWrap = document.createElement("div");
+                      banWrap.innerHTML = BAN_CARD_HTML;
+                      wrap.appendChild(banWrap.firstElementChild);
+                      setBannedState(true);
+                      busy = false;
+                      scrollDown();
+                      done();
+                    }, 550);
+                  } else {
                     busy = false;
-                    scrollDown();
-                  }, 550);
-                } else {
-                  busy = false;
+                    done();
+                  }
                 }
-              }
-            }, 34);
-          }, 850);
+              }, 34);
+            }, wait);
+          }));
         }
 
-        function sendClaude() {
+        // 后端未上线/未配 Key/已关闭时回退原整活逻辑，保证界面不坏
+        function fallbackReply() {
+          if (turnCount === 1) return { text: BAN_LINE_1, triggerBan: false, fallback: true };
+          return { text: BAN_LINE_2, triggerBan: true, fallback: true };
+        }
+
+        async function fetchClaudeReply(text) {
+          try {
+            const { ok, data } = await callAuthApi({
+              action: "claude_chat",
+              message: text.slice(0, 1000),
+              history: chatHistory.slice(-10)
+            });
+            if (ok && data && data.ok) {
+              if (data.grammar_error) return { grammarError: true };
+              const reply = String(data.reply || "").trim();
+              if (reply) return { text: reply, triggerBan: false };
+              return fallbackReply();
+            }
+            if (data && data.code === "rate_limited") {
+              return { text: data.error || "发送太快了，请稍后再试。", triggerBan: false };
+            }
+            return fallbackReply();
+          } catch (_) {
+            return fallbackReply();
+          }
+        }
+
+        async function sendClaude() {
           if (banned || busy) return;
           const text = cInput.value.trim();
           if (!text) return;
@@ -9896,10 +9958,24 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
           cInput.style.height = "auto";
           appendUserMsg(text);
 
-          if (turnCount === 1) {
-            appendAiReply("其实你可以用中文的。\n另外不要再按美国时间作息了，\n你该睡觉了。", false);
-          } else {
-            appendAiReply("好的，我明白你的意思了，正在为你处理——", true);
+          let grammarError = false;
+          let aiText = "";
+          await appendAiReply(fetchClaudeReply(text).then((r) => {
+            if (r.grammarError) {
+              // 直接跳原来那两个封号小对话：先播第一句，播完紧接着第二句 + 封号卡
+              grammarError = true;
+              return { text: BAN_LINE_1, triggerBan: false };
+            }
+            aiText = r.text || "";
+            return r;
+          }));
+          if (grammarError) {
+            busy = true;
+            await appendAiReply(BAN_LINE_2, true);
+          } else if (aiText) {
+            chatHistory.push({ role: "user", content: text });
+            chatHistory.push({ role: "assistant", content: aiText });
+            if (chatHistory.length > 20) chatHistory = chatHistory.slice(-20);
           }
         }
 
@@ -10697,6 +10773,35 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
         loadAdminMessages();
         loadDriveFiles();
       }
+      const adminClaudeEnabled = document.getElementById("adminClaudeEnabled");
+      const adminClaudeModel = document.getElementById("adminClaudeModel");
+      const adminClaudeKeyState = document.getElementById("adminClaudeKeyState");
+      async function loadClaudeConfig() {
+        try {
+          const { ok, data } = await callAuthApi({ action: "admin_get_claude_config" });
+          if (ok && data && data.ok && data.config) {
+            adminClaudeEnabled.checked = data.config.enabled !== false;
+            adminClaudeModel.value = data.config.model || "deepseek-chat";
+            adminClaudeKeyState.textContent = data.config.keyConfigured
+              ? "Key 状态：已配置（环境变量 DEEPSEEK_API_KEY）"
+              : "Key 状态：未配置，请在 Netlify 环境变量里添加 DEEPSEEK_API_KEY";
+          } else {
+            adminClaudeKeyState.textContent = "Key 状态：后端尚未上线 v6，部署后可查看。";
+          }
+        } catch (_) {
+          adminClaudeKeyState.textContent = "Key 状态：读取失败（后端可能尚未上线 v6）。";
+        }
+      }
+      document.getElementById("adminRefreshClaudeBtn").addEventListener("click", loadClaudeConfig);
+      document.getElementById("adminSaveClaudeBtn").addEventListener("click", async () => {
+        const { ok, data } = await callAuthApi({
+          action: "admin_set_claude_config",
+          enabled: adminClaudeEnabled.checked,
+          model: adminClaudeModel.value.trim() || "deepseek-chat"
+        });
+        if (ok && data && data.ok) { showToast("Claude 模拟器设置已保存"); loadClaudeConfig(); }
+        else showToast((data && data.error) || "保存失败（后端可能尚未上线 v6）");
+      });
       adminRefreshUsersBtn.addEventListener("click", loadAdminUsers);
       adminRefreshMsgsBtn.addEventListener("click", loadAdminMessages);
       adminRefreshDriveBtn.addEventListener("click", loadDriveFiles);
