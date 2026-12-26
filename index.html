@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261226.0815" />
+  <meta name="app-version" content="20261226.1715" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -6563,9 +6563,42 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
           localStorage.setItem(navPosKey(window.__navEmail), JSON.stringify(next));
         } catch (_) {}
       }
+      // ---- 浏览器历史栈：视图 + 文件夹层级都进 history，返回键逐级退回 ----
+      let navStack = [];
+      let navIndex = -1;
+      let navApplying = false;
+      let navSeeded = false;
+      const navFolders = {};
+      function navState(view) {
+        return { nav: 1, view: view, folders: Object.assign({}, navFolders), depth: navIndex };
+      }
+      function navUrl(view) {
+        return view === "portal" ? (location.pathname + location.search) : ("#" + view);
+      }
+      function navPush(view) {
+        navStack = navStack.slice(0, navIndex + 1);
+        navIndex += 1;
+        const st = navState(view);
+        navStack.push(st);
+        try { history.pushState(st, "", navUrl(view)); } catch (_) {}
+      }
+      function navReplace(view) {
+        if (navIndex < 0) navIndex = 0;
+        const st = navState(view);
+        navStack[navIndex] = st;
+        try { history.replaceState(st, "", navUrl(view)); } catch (_) {}
+      }
       window.__saveNavFolder = function (scope, folderId) {
-        const folders = {}; folders[scope] = folderId || null;
+        const nextId = folderId || null;
+        const changed = (navFolders[scope] || null) !== nextId;
+        navFolders[scope] = nextId;
+        const folders = {}; folders[scope] = nextId;
         writeNavPos({ folders });
+        // 在当前页打开/退出文件夹时记入浏览器历史，返回键先退文件夹层级
+        if (changed && window.__navReady && !navApplying && scope === currentView &&
+            !desktopShell.classList.contains("hidden")) {
+          navPush(currentView);
+        }
       };
       window.__restoreNavFolders = function (folders) {
         if (!folders) return;
@@ -6581,14 +6614,47 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         return VALID_VIEWS.has(key) ? key : "portal";
       }
       function updateHistory(name, options) {
-        const targetHash = name === "portal" ? "" : `#${name}`;
-        const targetUrl = targetHash ? targetHash : (location.pathname + location.search);
         if (options && options.fromPopstate) return;
-        const alreadySame = (name === "portal" && !location.hash) || (name !== "portal" && location.hash === targetHash);
-        if (options && options.replace) {
-          history.replaceState({ view: name }, "", targetUrl);
-        } else if (!alreadySame) {
-          history.pushState({ view: name }, "", targetUrl);
+        if (options && options.replace) { navReplace(name); return; }
+        const cur = navStack[navIndex];
+        if (cur && cur.view === name &&
+            JSON.stringify(cur.folders || {}) === JSON.stringify(navFolders)) return;
+        navPush(name);
+      }
+      const NAV_PARENT = { tools: "portal", "ai-hub": "portal", games: "portal", drive: "portal",
+        admin: "portal", epub: "tools", links: "tools", novel: "tools", rng: "tools",
+        wheel: "tools", convert: "tools", quiz: "games", tavern: "games",
+        ai: "ai-hub", claude: "ai-hub" };
+      // 登录恢复时把 主页→…→当前页(→文件夹) 逐级种子进历史，
+      // 这样一打开就在深层目录时，浏览器返回键也是逐级退回而不是关网页
+      function seedNavHistory(initialView, savedFolders) {
+        Object.keys(savedFolders || {}).forEach((k) => { navFolders[k] = savedFolders[k] || null; });
+        if (navSeeded) { navReplace(initialView); return; }
+        navSeeded = true;
+        const chain = [];
+        let v = initialView;
+        while (v && v !== "portal") { chain.unshift(v); v = NAV_PARENT[v]; }
+        chain.unshift("portal");
+        const openFolder = navFolders[initialView] || null;
+        navStack = []; navIndex = -1;
+        chain.forEach((view, i) => {
+          const saved = Object.assign({}, navFolders);
+          if (i < chain.length - 1 || openFolder) navFolders[initialView] = null;
+          navIndex += 1;
+          const st = navState(view);
+          navStack.push(st);
+          try {
+            if (i === 0) history.replaceState(st, "", navUrl(view));
+            else history.pushState(st, "", navUrl(view));
+          } catch (_) {}
+          Object.assign(navFolders, saved);
+        });
+        if (openFolder) {
+          navFolders[initialView] = openFolder;
+          navIndex += 1;
+          const st = navState(initialView);
+          navStack.push(st);
+          try { history.pushState(st, "", navUrl(initialView)); } catch (_) {}
         }
       }
       function showView(name, options) {
@@ -6695,9 +6761,38 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         if (themeModal && themeModal.classList.contains("open")) { closeThemeModal(); return; }
         if (viewAi && viewAi.classList.contains("drawer-open")) { viewAi.classList.remove("drawer-open"); return; }
         if (desktopShell.classList.contains("hidden")) return;
-        const next = (e.state && e.state.view && VALID_VIEWS.has(e.state.view)) ? e.state.view : viewFromHash(location.hash);
-        showView(next === "admin" && !isCurrentUserAdmin ? "portal" : next, { fromPopstate: true });
+        const st = (e.state && e.state.nav) ? e.state : null;
+        const next = (st && VALID_VIEWS.has(st.view)) ? st.view : viewFromHash(location.hash);
+        if (st && typeof st.depth === "number") navIndex = Math.max(0, Math.min(st.depth, navStack.length - 1));
+        navApplying = true;
+        try {
+          showView(next === "admin" && !isCurrentUserAdmin ? "portal" : next, { fromPopstate: true });
+          if (st && st.folders) {
+            Object.keys(st.folders).forEach((k) => { navFolders[k] = st.folders[k] || null; });
+            window.__restoreNavFolders(st.folders);
+          }
+        } finally { navApplying = false; }
+        writeNavPos({ view: currentView });
       });
+
+      // 站内返回按钮：上一条历史正好是目标层级时走浏览器返回，保持栈一致
+      const BACK_TARGETS = { backFromTools: "portal", backFromAiHub: "portal", backFromGames: "portal",
+        backFromQuiz: "games", backFromTavern: "games", backFromLinks: "tools", backToPortal: "tools",
+        backFromNovel: "tools", backFromRng: "tools", backFromWheel: "tools", backFromConvert: "tools",
+        backFromDrive: "portal", backFromAdmin: "portal", aiBackHubBtn: "ai-hub", claudeBackBtn: "ai-hub" };
+      document.addEventListener("click", (e) => {
+        const folderBack = e.target.closest(".tf-back-btn, .drive-back-card");
+        const pill = e.target.closest(".back-pill, #aiBackHubBtn, #claudeBackBtn");
+        if (!folderBack && !pill) return;
+        if (navIndex <= 0) return; // 无站内历史时走按钮原逻辑
+        const prev = navStack[navIndex - 1];
+        if (!prev) return;
+        if (folderBack && prev.view === currentView) {
+          e.preventDefault(); e.stopPropagation(); history.back();
+        } else if (pill && BACK_TARGETS[pill.id] && prev.view === BACK_TARGETS[pill.id]) {
+          e.preventDefault(); e.stopPropagation(); history.back();
+        }
+      }, true);
 
       openToolsHubBtn.addEventListener("click", () => showView("tools"));
       openAiHubBtn.addEventListener("click", () => showView("ai-hub"));
@@ -6824,9 +6919,13 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         let initialView = VALID_VIEWS.has(savedPos.view) ? savedPos.view : (hashView || "portal");
         if (initialView === "admin" && !isCurrentUserAdmin) initialView = "portal";
         const applyPos = () => {
-          showView(initialView, { replace: true });
-          window.__restoreNavFolders(savedPos.folders);
+          navApplying = true;
+          try {
+            showView(initialView, { replace: true });
+            window.__restoreNavFolders(savedPos.folders);
+          } finally { navApplying = false; }
         };
+        seedNavHistory(initialView, savedPos.folders || {});
         applyPos();
         window.__navReady = true;
         writeNavPos({ view: initialView, folders: savedPos.folders || {} });
