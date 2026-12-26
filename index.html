@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261226.1805" />
+  <meta name="app-version" content="20261226.1815" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -4598,10 +4598,33 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
   background:rgba(0,0,0,0.6); border:1px solid rgba(255,255,255,0.4); border-radius:999px;
   padding:2px 8px; cursor:pointer; }
 
+/* 换壁纸模糊动画：双层交叉淡入淡出，旧图模糊退场、新图由模糊变清晰 */
+.wallpaper { overflow:hidden; }
+.wallpaper-layer { position:absolute; inset:-28px; z-index:0; pointer-events:none;
+  background-size:cover; background-position:center center; background-repeat:no-repeat;
+  opacity:0; filter:blur(18px) saturate(115%); transform:scale(1.035);
+  transition:opacity 780ms ease, filter 780ms ease, transform 780ms ease;
+  will-change:opacity, filter, transform; }
+.wallpaper-layer.is-active { z-index:1; opacity:1; filter:blur(0) saturate(100%); transform:scale(1); }
+.wallpaper-layer.is-leaving { z-index:0; opacity:0; filter:blur(18px) saturate(115%); transform:scale(1.035); }
+.wallpaper::before { transition:background 780ms ease, opacity 780ms ease, filter 780ms ease; }
+.wallpaper::after { z-index:2; }
+@media (prefers-reduced-motion: reduce) {
+  .wallpaper-layer, .wallpaper::before { transition-duration:1ms; }
+}
+/* 背景裁剪双页签：竖屏 9:16 / 横屏 16:9 分别框选 */
+.bg-crop-tabs { display:flex; gap:8px; margin:0 0 12px; }
+.bg-crop-tab { flex:1; padding:10px 8px; border-radius:12px; cursor:pointer; font-family:inherit;
+  font-size:14px; color:var(--ui-fg); background:rgba(255,255,255,0.07);
+  border:1px solid rgba(255,255,255,0.24); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+.bg-crop-tab small { display:block; margin-top:2px; font-size:11px; opacity:0.75; }
+.bg-crop-tab.active { background:rgba(255,255,255,0.20); border-color:#fff;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,0.55); }
+
 </style>
 </head>
 <body>
-  <div class="wallpaper" id="wallpaper"></div>
+  <div class="wallpaper" id="wallpaper"><div class="wallpaper-layer" data-wallpaper-layer="0"></div><div class="wallpaper-layer" data-wallpaper-layer="1"></div></div>
   <input type="file" id="bgPicker" accept="image/*" hidden />
 
   <!-- 邮箱登录 / 注册界面 -->
@@ -6392,15 +6415,19 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
   </div>
 
 
-  <!-- 背景图裁剪弹窗：为另一屏幕方向手动框选 -->
+  <!-- 背景图裁剪弹窗：竖屏与横屏两版分别手动框选 -->
   <div class="modal-backdrop" id="bgCropModal" role="dialog" aria-modal="true">
     <div class="modal" style="max-width:560px;">
       <div class="modal-header">
-        <div class="modal-title" id="bgCropTitle">裁剪背景图</div>
+        <div class="modal-title" id="bgCropTitle">裁剪背景图（竖屏 + 横屏）</div>
         <button type="button" class="win-btn" id="bgCropCloseBtn" title="取消"><span class="svg-ico" data-icon="x"></span></button>
       </div>
       <div class="modal-body" style="white-space:normal;background:transparent;">
         <div id="bgCropHint" style="font-size:13px;margin-bottom:10px;"></div>
+        <div class="bg-crop-tabs" role="tablist" aria-label="裁剪方向">
+          <button type="button" class="bg-crop-tab" data-bg-crop-tab="p" role="tab" aria-selected="true">竖屏 9:16<small id="bgCropTabStateP">默认居中</small></button>
+          <button type="button" class="bg-crop-tab" data-bg-crop-tab="l" role="tab" aria-selected="false">横屏 16:9<small id="bgCropTabStateL">默认居中</small></button>
+        </div>
         <div class="bg-crop-stage" id="bgCropStage">
           <img id="bgCropImg" alt="待裁剪背景" />
           <div class="bg-crop-box" id="bgCropBox"><div class="bg-crop-handle" id="bgCropHandle"></div></div>
@@ -6414,8 +6441,8 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
       </div>
       <div class="modal-footer" style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
         <button type="button" class="action-btn" id="bgCropCancelBtn">取消</button>
-        <button type="button" class="action-btn" id="bgCropSkipBtn">跳过，只用原图</button>
-        <button type="button" class="action-btn btn-accent" id="bgCropOkBtn">确认裁剪</button>
+        <button type="button" class="action-btn" id="bgCropSkipBtn">跳过裁剪（原图存两版）</button>
+        <button type="button" class="action-btn btn-accent" id="bgCropOkBtn">保存竖屏+横屏两版</button>
       </div>
     </div>
   </div>
@@ -6537,32 +6564,83 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
       };
 
       let bgPair = null; // {p:竖屏版dataUrl, l:横屏版dataUrl}
+      // 换壁纸模糊动画：双层交叉淡入淡出（780ms）。旧层 blur+淡出，
+      // 新层从 blur 淡入变清晰；底层始终是主题深色，不闪白。
+      const wallpaperLayers = wallpaperEl
+        ? Array.from(wallpaperEl.querySelectorAll("[data-wallpaper-layer]")) : [];
+      let wallpaperActiveIdx = -1;
+      let wallpaperKey = "";
+      let wallpaperSeq = 0;
+      let wallpaperTimer = null;
+      function wallpaperState(kind, animating) {
+        window.__wallpaperAnimState = {
+          kind: kind || "", animating: !!animating, duration: 780,
+          activeIndex: wallpaperActiveIdx,
+          layers: wallpaperLayers.map((el) => el.className)
+        };
+      }
+      function clearWallpaperLayer(el) {
+        el.classList.remove("is-active", "is-leaving");
+        el.style.backgroundImage = "";
+        el.style.backgroundColor = "";
+      }
+      function transitionWallpaper(kind, value) {
+        if (!wallpaperEl || !wallpaperLayers.length) return;
+        const key = kind + ":" + (value || "");
+        if (key === wallpaperKey && wallpaperActiveIdx >= 0) return;
+        const first = wallpaperActiveIdx < 0;
+        wallpaperKey = key;
+        const seq = ++wallpaperSeq;
+        clearTimeout(wallpaperTimer);
+        const prevIdx = wallpaperActiveIdx;
+        const nextIdx = prevIdx === 0 ? 1 : 0;
+        const prev = prevIdx >= 0 ? wallpaperLayers[prevIdx] : null;
+        const next = wallpaperLayers[nextIdx];
+        clearWallpaperLayer(next);
+        if (kind === "image" && value) {
+          next.style.backgroundImage = `url("${value}")`;
+          next.style.backgroundColor = "";
+        } else if (kind === "solid" && value) {
+          next.style.backgroundImage = "";
+          next.style.backgroundColor = value;
+        }
+        wallpaperEl.classList.toggle("has-custom-bg", kind !== "default");
+        wallpaperEl.classList.add("wallpaper-switching");
+        wallpaperActiveIdx = nextIdx;
+        if (first) {
+          // 首次加载直接呈现，不做动画避免开屏闪烁
+          next.classList.add("is-active");
+          wallpaperEl.classList.remove("wallpaper-switching");
+          wallpaperState(kind, false);
+          return;
+        }
+        // 强制回流后加 is-active，触发 blur/opacity/transform 过渡
+        void next.offsetWidth;
+        requestAnimationFrame(() => {
+          if (seq !== wallpaperSeq) return;
+          next.classList.add("is-active");
+          if (prev) { prev.classList.remove("is-active"); prev.classList.add("is-leaving"); }
+          wallpaperState(kind, true);
+        });
+        wallpaperState(kind, true);
+        wallpaperTimer = setTimeout(() => {
+          if (seq !== wallpaperSeq) return;
+          if (prev && prev !== next) clearWallpaperLayer(prev);
+          wallpaperEl.classList.remove("wallpaper-switching");
+          wallpaperState(kind, false);
+        }, 850);
+      }
+      window.__transitionWallpaper = transitionWallpaper;
       function applyUserBg(dataUrl, keepPair) {
         if (!keepPair) bgPair = null;
         if (!wallpaperEl) return;
-        if (dataUrl) {
-          wallpaperEl.style.backgroundImage = `url("${dataUrl}")`;
-          wallpaperEl.style.backgroundSize = "cover";
-          wallpaperEl.style.backgroundPosition = "center center";
-          wallpaperEl.style.backgroundColor = "";
-          wallpaperEl.classList.add("has-custom-bg");
-        } else {
-          wallpaperEl.style.backgroundImage = "";
-          wallpaperEl.classList.remove("has-custom-bg");
-        }
+        transitionWallpaper(dataUrl ? "image" : "default", dataUrl || "");
         if (window.__sampleBgTint) window.__sampleBgTint(dataUrl || "");
       }
       function applySolidBg(color) {
         bgPair = null;
         if (!wallpaperEl) return;
-        if (color) {
-          wallpaperEl.style.backgroundImage = "";
-          wallpaperEl.style.backgroundColor = color;
-          wallpaperEl.classList.add("has-custom-bg");
-        } else {
-          wallpaperEl.style.backgroundColor = "";
-          wallpaperEl.classList.remove("has-custom-bg");
-        }
+        transitionWallpaper(color ? "solid" : "default", color || "");
         if (window.__sampleBgTint) window.__sampleBgTint(color || "");
       }
       function clearCustomBg() {
@@ -6627,9 +6705,9 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
       themeSwatches.forEach((btn) => {
         btn.addEventListener("click", () => {
           const t = btn.dataset.toneChoice;
+          setTone(t);
           clearCustomBg();
           if (window.__bgClearCurrent) window.__bgClearCurrent();
-          setTone(t);
           if (window.__bgScheduleSync) window.__bgScheduleSync();
           showToast(`已切换配色：${TONE_NAMES[t] || t}`);
         });
@@ -6708,8 +6786,7 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
               if (dataUrl.length < 1250000) break;
               maxSide = Math.round(maxSide * 0.75);
             }
-            const origOrient = img.width >= img.height ? "l" : "p";
-            const targetOrient = origOrient === "l" ? "p" : "l";
+            const initialOrient = window.innerWidth >= window.innerHeight ? "l" : "p";
             const finishBg = (pair) => {
               if (window.__applyBgPair) window.__applyBgPair(pair.p, pair.l);
               else applyUserBg(pair.p || pair.l);
@@ -6725,17 +6802,14 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
               }
             };
             if (window.__openBgCrop) {
-              window.__openBgCrop(img, targetOrient, (status, cropped) => {
+              // 双页签裁剪：竖屏 9:16 与横屏 16:9 分别框选，两版一起保存
+              window.__openBgCrop(img, initialOrient, (status, pair) => {
                 if (status === "cancel") { showToast("已取消更换背景"); return; }
-                const pair = { p: "", l: "" };
-                pair[origOrient] = dataUrl;
-                if (status === "ok" && cropped) pair[targetOrient] = cropped;
-                finishBg(pair);
+                if (status === "ok" && pair && pair.p && pair.l) { finishBg(pair); return; }
+                finishBg({ p: dataUrl, l: dataUrl }); // 跳过裁剪：原图存两版
               });
             } else {
-              const pair = { p: "", l: "" };
-              pair[origOrient] = dataUrl;
-              finishBg(pair);
+              finishBg({ p: dataUrl, l: dataUrl });
             }
           };
           img.src = reader.result;
@@ -7068,86 +7142,127 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
       const bgCropHandle = document.getElementById("bgCropHandle");
       const bgCropZoom = document.getElementById("bgCropZoom");
       const bgCropPreview = document.getElementById("bgCropPreview");
-      let cropState = null; // {img, orient, aspect, cb, x,y,w,h, dispW,dispH}
+      // 双方向裁剪：竖屏(p, 9:16) 与横屏(l, 16:9) 两个页签各一个裁剪框，
+      // 分别框选、状态互不影响；确认时两版一起导出保存。
+      let cropState = null; // {img, orient(当前页签), cb, boxes:{p,l}, touched:{p,l}, dispW, dispH}
+      function cropAspect(orient) { return orient === "l" ? 16 / 9 : 9 / 16; }
+      function cropMaxBox(orient) {
+        const aspect = cropAspect(orient);
+        let w = cropState.dispW, h = w / aspect;
+        if (h > cropState.dispH) { h = cropState.dispH; w = h * aspect; }
+        return { w, h };
+      }
+      function cropDefaultBox(orient) {
+        const m = cropMaxBox(orient);
+        return { x: (cropState.dispW - m.w) / 2, y: (cropState.dispH - m.h) / 2, w: m.w, h: m.h };
+      }
+      function cropClampBox(orient) {
+        const b = cropState.boxes[orient], aspect = cropAspect(orient);
+        b.w = Math.min(Math.max(40, b.w), cropState.dispW);
+        b.h = b.w / aspect;
+        if (b.h > cropState.dispH) { b.h = cropState.dispH; b.w = b.h * aspect; }
+        b.x = Math.min(Math.max(0, b.x), cropState.dispW - b.w);
+        b.y = Math.min(Math.max(0, b.y), cropState.dispH - b.h);
+        return b;
+      }
       function cropLayout() {
         if (!cropState || !bgCropStage) return;
+        const oldW = cropState.dispW, oldH = cropState.dispH;
         const maxW = Math.min(520, window.innerWidth - 64);
-        const maxH = Math.min(460, window.innerHeight * 0.52);
+        const maxH = Math.min(430, window.innerHeight * 0.48);
         const scale = Math.min(maxW / cropState.img.width, maxH / cropState.img.height, 1);
         cropState.dispW = Math.max(80, Math.round(cropState.img.width * scale));
         cropState.dispH = Math.max(80, Math.round(cropState.img.height * scale));
         bgCropStage.style.width = cropState.dispW + "px";
         bgCropStage.style.height = cropState.dispH + "px";
-        // 初始框：最大可容纳的目标比例，居中
-        let w = cropState.dispW, h = w / cropState.aspect;
-        if (h > cropState.dispH) { h = cropState.dispH; w = h * cropState.aspect; }
-        cropState.w = w; cropState.h = h;
-        cropState.x = (cropState.dispW - w) / 2;
-        cropState.y = (cropState.dispH - h) / 2;
-        if (bgCropZoom) bgCropZoom.value = "100";
+        ["p", "l"].forEach((orient) => {
+          const b = cropState.boxes[orient];
+          if (!b) { cropState.boxes[orient] = cropDefaultBox(orient); return; }
+          if (oldW && oldH && (oldW !== cropState.dispW || oldH !== cropState.dispH)) {
+            b.x *= cropState.dispW / oldW; b.w *= cropState.dispW / oldW;
+            b.y *= cropState.dispH / oldH; b.h = b.w / cropAspect(orient);
+          }
+          cropClampBox(orient);
+        });
         cropRender();
-      }
-      function cropClamp() {
-        const c = cropState;
-        c.w = Math.min(c.w, c.dispW); c.h = c.w / c.aspect;
-        if (c.h > c.dispH) { c.h = c.dispH; c.w = c.h * c.aspect; }
-        c.x = Math.min(Math.max(0, c.x), c.dispW - c.w);
-        c.y = Math.min(Math.max(0, c.y), c.dispH - c.h);
       }
       function cropRender() {
         if (!cropState) return;
-        cropClamp();
-        const c = cropState;
-        bgCropBox.style.left = c.x + "px"; bgCropBox.style.top = c.y + "px";
-        bgCropBox.style.width = c.w + "px"; bgCropBox.style.height = c.h + "px";
-        // 预览：背景图按框区域映射
-        const pw = c.orient === "l" ? 256 : 144, ph = pw / c.aspect;
-        bgCropPreview.style.width = pw + "px"; bgCropPreview.style.height = ph + "px";
-        const k = pw / c.w;
-        bgCropPreview.style.backgroundImage = 'url("' + bgCropImg.src + '")';
-        bgCropPreview.style.backgroundSize = (c.dispW * k) + "px " + (c.dispH * k) + "px";
-        bgCropPreview.style.backgroundPosition = (-c.x * k) + "px " + (-c.y * k) + "px";
-        window.__bgCropState = { orient: c.orient, aspect: c.aspect,
-          x: c.x, y: c.y, w: c.w, h: c.h, dispW: c.dispW, dispH: c.dispH };
-      }
-      function openBgCrop(img, orient, cb) {
-        if (!bgCropModal) { cb("skip", ""); return; }
-        cropState = { img, orient, aspect: orient === "l" ? 16 / 9 : 9 / 16, cb,
-          x: 0, y: 0, w: 0, h: 0, dispW: 0, dispH: 0 };
-        document.getElementById("bgCropTitle").textContent =
-          orient === "l" ? "裁剪横屏版背景" : "裁剪竖屏版背景";
+        const orient = cropState.orient, aspect = cropAspect(orient);
+        const b = cropClampBox(orient);
+        bgCropBox.style.left = b.x + "px"; bgCropBox.style.top = b.y + "px";
+        bgCropBox.style.width = b.w + "px"; bgCropBox.style.height = b.h + "px";
+        document.querySelectorAll("[data-bg-crop-tab]").forEach((tab) => {
+          const active = tab.getAttribute("data-bg-crop-tab") === orient;
+          tab.classList.toggle("active", active);
+          tab.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        const stateP = document.getElementById("bgCropTabStateP");
+        const stateL = document.getElementById("bgCropTabStateL");
+        if (stateP) stateP.textContent = cropState.touched.p ? "已调整" : "默认居中";
+        if (stateL) stateL.textContent = cropState.touched.l ? "已调整" : "默认居中";
         document.getElementById("bgCropHint").textContent =
-          "原图方向已保存。再框选" + (orient === "l" ? "横屏" : "竖屏") +
-          "版区域：拖动框移动、拖右下角圆点或滑杆缩放。显示时按屏幕方向自动切换，不再自动裁掉。";
+          "两个方向都能裁：切到「竖屏 9:16」和「横屏 16:9」页签分别框选（原图方向也可微调），" +
+          "拖动框移动、拖右下角圆点或滑杆缩放。点保存后两版一起存，显示时按屏幕方向自动切换。";
         document.getElementById("bgCropPreviewLabel").textContent =
           orient === "l" ? "横屏 16:9" : "竖屏 9:16";
+        const max = cropMaxBox(orient);
+        if (bgCropZoom) bgCropZoom.value = String(Math.max(20, Math.round(b.w / max.w * 100)));
+        const pw = orient === "l" ? 256 : 144, ph = pw / aspect;
+        bgCropPreview.style.width = pw + "px"; bgCropPreview.style.height = ph + "px";
+        const k = pw / b.w;
+        bgCropPreview.style.backgroundImage = 'url("' + bgCropImg.src + '")';
+        bgCropPreview.style.backgroundSize = (cropState.dispW * k) + "px " + (cropState.dispH * k) + "px";
+        bgCropPreview.style.backgroundPosition = (-b.x * k) + "px " + (-b.y * k) + "px";
+        window.__bgCropState = { orient, aspect, tabs: ["p", "l"],
+          boxes: { p: Object.assign({}, cropState.boxes.p), l: Object.assign({}, cropState.boxes.l) },
+          touched: Object.assign({}, cropState.touched),
+          x: b.x, y: b.y, w: b.w, h: b.h, dispW: cropState.dispW, dispH: cropState.dispH };
+      }
+      function setBgCropTab(orient) {
+        if (!cropState || (orient !== "p" && orient !== "l")) return;
+        cropState.orient = orient;
+        cropRender();
+      }
+      window.__setBgCropTab = setBgCropTab;
+      document.querySelectorAll("[data-bg-crop-tab]").forEach((tab) => {
+        tab.addEventListener("click", () => setBgCropTab(tab.getAttribute("data-bg-crop-tab")));
+      });
+      function openBgCrop(img, initialOrient, cb) {
+        if (!bgCropModal) { cb("skip", {}); return; }
+        cropState = { img, orient: initialOrient === "l" ? "l" : "p", cb,
+          boxes: { p: null, l: null }, touched: { p: false, l: false }, dispW: 0, dispH: 0 };
+        document.getElementById("bgCropTitle").textContent = "裁剪背景图（竖屏 + 横屏）";
         bgCropImg.src = img.src;
         bgCropModal.classList.add("open");
         requestAnimationFrame(cropLayout);
       }
       window.__openBgCrop = openBgCrop;
+      function exportCrop(orient) {
+        const c = cropState, b = cropClampBox(orient);
+        const scale = c.img.width / c.dispW;
+        const sx = b.x * scale, sy = b.y * scale, sw = b.w * scale, sh = b.h * scale;
+        let outScale = Math.min(1, 1600 / Math.max(sw, sh));
+        let cropped = "";
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, Math.round(sw * outScale));
+          canvas.height = Math.max(1, Math.round(sh * outScale));
+          canvas.getContext("2d").drawImage(c.img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+          cropped = canvas.toDataURL("image/jpeg", attempt < 2 ? 0.82 : 0.68);
+          if (cropped.length < 1250000) break;
+          outScale *= 0.75;
+        }
+        return cropped;
+      }
       function closeBgCrop(status) {
         if (!cropState) return;
         const cb = cropState.cb;
-        let cropped = "";
-        if (status === "ok") {
-          const c = cropState;
-          const scale = c.img.width / c.dispW;
-          let sx = c.x * scale, sy = c.y * scale, sw = c.w * scale, sh = c.h * scale;
-          let outScale = Math.min(1, 1600 / Math.max(sw, sh));
-          for (let attempt = 0; attempt < 5; attempt++) {
-            const canvas = document.createElement("canvas");
-            canvas.width = Math.max(1, Math.round(sw * outScale));
-            canvas.height = Math.max(1, Math.round(sh * outScale));
-            canvas.getContext("2d").drawImage(c.img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-            cropped = canvas.toDataURL("image/jpeg", attempt < 2 ? 0.82 : 0.68);
-            if (cropped.length < 1250000) break;
-            outScale *= 0.75;
-          }
-        }
+        let pair = {};
+        if (status === "ok") pair = { p: exportCrop("p"), l: exportCrop("l") };
         cropState = null;
         bgCropModal.classList.remove("open");
-        if (cb) cb(status, cropped);
+        if (cb) cb(status, pair);
       }
       const cropOkBtn = document.getElementById("bgCropOkBtn");
       const cropSkipBtn = document.getElementById("bgCropSkipBtn");
@@ -7159,36 +7274,31 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
       if (cropCloseBtn) cropCloseBtn.addEventListener("click", () => closeBgCrop("cancel"));
       if (bgCropZoom) bgCropZoom.addEventListener("input", () => {
         if (!cropState) return;
-        const c = cropState;
-        let maxW = c.dispW, maxH = maxW / c.aspect;
-        if (maxH > c.dispH) { maxH = c.dispH; maxW = maxH * c.aspect; }
-        const cx = c.x + c.w / 2, cy = c.y + c.h / 2;
-        c.w = maxW * (Number(bgCropZoom.value) / 100); c.h = c.w / c.aspect;
-        c.x = cx - c.w / 2; c.y = cy - c.h / 2;
+        const orient = cropState.orient, b = cropState.boxes[orient];
+        const max = cropMaxBox(orient);
+        const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+        b.w = max.w * (Number(bgCropZoom.value) / 100); b.h = b.w / cropAspect(orient);
+        b.x = cx - b.w / 2; b.y = cy - b.h / 2;
+        cropState.touched[orient] = true;
         cropRender();
       });
-      // 触摸/鼠标拖动与缩放（Pointer Events）
+      window.addEventListener("resize", () => { if (cropState) cropLayout(); });
+      // 触摸/鼠标拖动与缩放（Pointer Events），作用于当前页签的框
       function cropDrag(el, mode) {
         if (!el) return;
         el.addEventListener("pointerdown", (e) => {
           if (!cropState) return;
           e.preventDefault(); e.stopPropagation();
+          const orient = cropState.orient, b = cropState.boxes[orient];
           const startX = e.clientX, startY = e.clientY;
-          const orig = { x: cropState.x, y: cropState.y, w: cropState.w, h: cropState.h };
+          const orig = { x: b.x, y: b.y, w: b.w, h: b.h };
           try { el.setPointerCapture(e.pointerId); } catch (_) {}
           const move = (ev) => {
             if (!cropState) return;
             const dx = ev.clientX - startX, dy = ev.clientY - startY;
-            if (mode === "move") { cropState.x = orig.x + dx; cropState.y = orig.y + dy; }
-            else {
-              cropState.w = Math.max(40, orig.w + dx);
-              cropState.h = cropState.w / cropState.aspect;
-              if (bgCropZoom) {
-                let maxW = cropState.dispW;
-                if (maxW / cropState.aspect > cropState.dispH) maxW = cropState.dispH * cropState.aspect;
-                bgCropZoom.value = String(Math.round(cropState.w / maxW * 100));
-              }
-            }
+            if (mode === "move") { b.x = orig.x + dx; b.y = orig.y + dy; }
+            else { b.w = Math.max(40, orig.w + dx); b.h = b.w / cropAspect(orient); }
+            cropState.touched[orient] = true;
             cropRender();
           };
           const up = () => {
@@ -7231,13 +7341,12 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
           tag.textContent = (g.group === bgCurrentId ? "使用中 · " : "") +
             (g.p && g.l ? "竖+横" : g.p ? "仅竖屏" : g.l ? "仅横屏" : "单版");
           item.appendChild(tag);
-          if (!(g.p && g.l)) {
-            const cropBtn = document.createElement("span");
-            cropBtn.className = "bg-lib-crop"; cropBtn.textContent = "补裁";
-            cropBtn.title = "补裁另一方向版本";
-            cropBtn.addEventListener("click", (ev) => { ev.stopPropagation(); recropCloudBg(g.group); });
-            item.appendChild(cropBtn);
-          }
+          const cropBtn = document.createElement("span");
+          cropBtn.className = "bg-lib-crop";
+          cropBtn.textContent = (g.p && g.l) ? "重裁" : "补裁";
+          cropBtn.title = "裁剪竖屏与横屏两版";
+          cropBtn.addEventListener("click", (ev) => { ev.stopPropagation(); recropCloudBg(g.group); });
+          item.appendChild(cropBtn);
           const del = document.createElement("span");
           del.className = "bg-lib-del"; del.textContent = "×"; del.title = "删除这张背景";
           del.addEventListener("click", (ev) => { ev.stopPropagation(); deleteCloudBg(g.group); });
@@ -7269,22 +7378,42 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
       async function recropCloudBg(group) {
         const g = bgGroups().find((x) => x.group === group);
         if (!g) return;
-        const existing = g.p || g.l || g.single;
+        const existing = g.l || g.p || g.single;
         if (!existing) return;
-        const target = g.p && !g.l ? "l" : "p";
+        const initial = (!g.l && g.p) ? "l" : (!g.p && g.l) ? "p"
+          : (window.innerWidth >= window.innerHeight ? "l" : "p");
         try {
           const dataUrl = await downloadBgDataUrl(existing.id);
           const img = new Image();
           img.onload = () => {
-            openBgCrop(img, target, async (status, cropped) => {
-              if (status !== "ok" || !cropped) return;
-              const meta = await uploadBgFile(cropped, "__bg__" + group + "_" + target + ".jpg");
-              if (!meta) return showToast("补裁存云端失败");
-              bgLibrary.unshift({ id: meta.id, name: meta.name, uploadedAt: meta.uploadedAt });
-              bgThumbCache[meta.id] = cropped;
-              if (bgCurrentId === group) selectCloudBg(group);
+            openBgCrop(img, initial, async (status, pair) => {
+              if (status !== "ok" || !pair || !pair.p || !pair.l) return;
+              const uploaded = [];
+              for (const orient of ["p", "l"]) {
+                const meta = await uploadBgFile(pair[orient], "__bg__" + group + "_" + orient + ".jpg");
+                if (!meta) {
+                  for (const m of uploaded) {
+                    try { await callAuthApi({ action: "drive_delete", id: m.id }); } catch (_) {}
+                  }
+                  return showToast("裁剪存云端失败，已保留原背景");
+                }
+                uploaded.push({ meta, orient });
+              }
+              const oldFiles = [g.p, g.l, g.single].filter(Boolean);
+              for (const f of oldFiles) {
+                try { await callAuthApi({ action: "drive_delete", id: f.id }); } catch (_) {}
+                delete bgThumbCache[f.id];
+              }
+              const oldIds = oldFiles.map((f) => f.id);
+              bgLibrary = bgLibrary.filter((f) => !oldIds.includes(f.id));
+              uploaded.forEach(({ meta, orient }) => {
+                bgLibrary.unshift({ id: meta.id, name: meta.name, uploadedAt: meta.uploadedAt });
+                bgThumbCache[meta.id] = pair[orient];
+              });
+              if (bgCurrentId === group) applyBgPair(pair.p, pair.l);
               renderBgLibrary();
-              showToast("已补齐" + (target === "l" ? "横屏" : "竖屏") + "版背景");
+              scheduleBgCloudSync();
+              showToast("已保存竖屏+横屏两版背景");
             });
           };
           img.onerror = () => showToast("背景图加载失败");
