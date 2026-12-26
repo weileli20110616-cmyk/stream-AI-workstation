@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261226.0745" />
+  <meta name="app-version" content="20261226.0815" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -2943,7 +2943,8 @@
       border:1px solid rgba(76,201,240,0.45); color:#bae6fd; }
     .cat-manage-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
     .cat-manage-row input, .cat-manage-row select { flex:1; min-width:130px; }
-    .game-ext-card { position:relative; }
+    .game-ext-card, .link-ext-card { position:relative; }
+    .link-scope-builtin { background:rgba(56,189,248,0.20); border:1px solid rgba(56,189,248,0.5); color:#bae6fd; }
     .game-del-btn { position:absolute; top:10px; right:48px; cursor:pointer; z-index:2; padding:4px 10px; border-radius:8px;
       border:1px solid rgba(251,113,133,0.55); background:rgba(251,113,133,0.18); color:#fecdd3;
       font-size:11.5px; cursor:pointer; font-family:inherit; }
@@ -5203,34 +5204,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
             </div>
           </div>
 
-          <!-- 站长公开自定义外链 -->
-          <div class="glass-panel" style="margin-bottom:14px;">
-            <div class="panel-title">
-              <span>站长添加外链（所有人可见）</span>
-              <small id="pubLinksCount">0 条</small>
-            </div>
-            <div id="publicCustomLinksList" class="admin-list">
-              <div class="empty-state">暂无公开自定义外链。</div>
-            </div>
-          </div>
-
-          <!-- 用户私人自定义外链 -->
-          <div class="glass-panel" style="margin-bottom:14px;">
-            <div class="panel-title">
-              <span>我的私人外链（仅自己多端可见）</span>
-              <small id="privLinksCount">0 条</small>
-            </div>
-            <div id="privateCustomLinksList" class="admin-list">
-              <div class="empty-state">暂无私人外链，添加后仅你的账号登录可见。</div>
-            </div>
-          </div>
-
-          <div class="quick-head">
-            <div>内置常用站点</div>
-            <span>点击卡片在新标签页打开</span>
-          </div>
-
-          <div class="portal-grid">
+          <div class="portal-grid" id="linksGrid">
             <a class="quick-card" href="https://github.com/seizue/Shuka/releases" target="_blank" rel="noopener noreferrer">
               <div class="folder-ico"><span class="svg-ico" data-icon="download"></span></div>
               <div>
@@ -5240,6 +5214,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
                   <span class="mini-tag">Windows / Android</span>
                   <span class="mini-tag">Releases 下载</span>
                   <span class="mini-tag">外链</span>
+                  <span class="game-scope-badge link-scope-builtin">内置</span>
                 </div>
               </div>
             </a>
@@ -5252,6 +5227,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
                 <div class="quick-meta">
                   <span class="mini-tag">ncm.nonsalt.cn</span>
                   <span class="mini-tag">外链</span>
+                  <span class="game-scope-badge link-scope-builtin">内置</span>
                 </div>
               </div>
             </a>
@@ -5264,6 +5240,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
                 <div class="quick-meta">
                   <span class="mini-tag">neri.kano.kim</span>
                   <span class="mini-tag">外链</span>
+                  <span class="game-scope-badge link-scope-builtin">内置</span>
                 </div>
               </div>
             </a>
@@ -5276,6 +5253,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
                 <div class="quick-meta">
                   <span class="mini-tag">ikuuu.co</span>
                   <span class="mini-tag">外链</span>
+                  <span class="game-scope-badge link-scope-builtin">内置</span>
                 </div>
               </div>
             </a>
@@ -5288,6 +5266,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
                 <div class="quick-meta">
                   <span class="mini-tag">github.com</span>
                   <span class="mini-tag">外链</span>
+                  <span class="game-scope-badge link-scope-builtin">内置</span>
                 </div>
               </div>
             </a>
@@ -6708,6 +6687,9 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         writeNavPos({ view: name });
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
+      const persistNavNow = () => { if (window.__navReady) writeNavPos({ view: currentView }); };
+      window.addEventListener("pagehide", persistNavNow);
+      document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") persistNavNow(); });
       window.addEventListener("popstate", (e) => {
         if (drivePreviewModalEl && drivePreviewModalEl.classList.contains("open")) { closeDrivePreview(); return; }
         if (themeModal && themeModal.classList.contains("open")) { closeThemeModal(); return; }
@@ -6828,7 +6810,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         currentUserEmail = email;
         window.currentUserEmail = email;
         applyAdminUI(isAdmin);
-        if (ann && typeof renderAnnouncement === "function") renderAnnouncement(ann);
+        try { if (ann && typeof renderAnnouncement === "function") renderAnnouncement(ann); } catch (_) {}
         authScreen.classList.add("hidden");
         desktopShell.classList.remove("hidden");
         taskbar.classList.remove("hidden");
@@ -6837,13 +6819,19 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
 
         window.__navEmail = String(email || "").toLowerCase();
         const savedPos = readNavPos(window.__navEmail);
+        // 保存的位置优先于 URL 里残留的旧 hash；无记录才看 hash，再没有回主页
         const hashView = location.hash ? viewFromHash(location.hash) : "";
-        let initialView = hashView || (VALID_VIEWS.has(savedPos.view) ? savedPos.view : "portal");
+        let initialView = VALID_VIEWS.has(savedPos.view) ? savedPos.view : (hashView || "portal");
         if (initialView === "admin" && !isCurrentUserAdmin) initialView = "portal";
-        showView(initialView, { replace: true });
-        window.__restoreNavFolders(savedPos.folders);
+        const applyPos = () => {
+          showView(initialView, { replace: true });
+          window.__restoreNavFolders(savedPos.folders);
+        };
+        applyPos();
         window.__navReady = true;
         writeNavPos({ view: initialView, folders: savedPos.folders || {} });
+        // 后续初始化渲染可能冲掉恢复结果，稍后再断言一次（仅当用户还没手动切页）
+        setTimeout(() => { if (currentView === initialView) applyPos(); }, 400);
         const vLabel = document.getElementById("appVersionLabel");
         if (vLabel) vLabel.textContent = window.__APP_VERSION__ || "";
       }
@@ -6852,6 +6840,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         try {
           if (getSavedToken()) await callAuthApi({ action: "logout" }, "POST");
         } catch (_) {}
+        if (window.__navReady) writeNavPos({ view: currentView });
         window.__navReady = false;
         saveSession("", "");
         currentUserEmail = "";
@@ -10668,10 +10657,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       const linkAddBtn = document.getElementById("linkAddBtn");
       const linkRefreshBtn = document.getElementById("linkRefreshBtn");
       const linkAddScopeBadge = document.getElementById("linkAddScopeBadge");
-      const pubLinksList = document.getElementById("publicCustomLinksList");
-      const privLinksList = document.getElementById("privateCustomLinksList");
-      const pubLinksCount = document.getElementById("pubLinksCount");
-      const privLinksCount = document.getElementById("privLinksCount");
+      const linksGrid = document.getElementById("linksGrid");
 
       function updateLinkScopeBadge() {
         if (!linkAddScopeBadge) return;
@@ -10684,50 +10670,61 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         }
       }
 
-      function renderCustomLinksGroup(items, container, scope) {
-        const arr = Array.isArray(items) ? items : [];
-        if (!arr.length) {
-          container.innerHTML = `<div class="empty-state">${scope === "public" ? "暂无公开自定义外链。" : "暂无私人外链，添加后仅你的账号登录可见。"}</div>`;
-          return;
-        }
-        container.innerHTML = "";
-        arr.forEach((item) => {
+      function renderCustomLinks(pub, priv) {
+        if (!linksGrid) return;
+        // 外链卡片与内置站点同网格混排：先清旧外链卡（可能已被文件夹系统移走）
+        document.querySelectorAll(".link-ext-card").forEach((el) => el.remove());
+        const all = [
+          ...(Array.isArray(pub) ? pub : []).map((x) => ({ ...x, scope: "public" })),
+          ...(Array.isArray(priv) ? priv : []).map((x) => ({ ...x, scope: "private" }))
+        ];
+        all.forEach((item) => {
           let host = item.url;
           try { host = new URL(item.url).hostname; } catch (_) {}
-          const canDel = scope === "private" || isCurrentUserAdmin;
-          const row = document.createElement("div");
-          row.className = "admin-row";
-          row.innerHTML = `
-            <div class="admin-row-info">
-              <div class="admin-row-title">${escHtml(item.title)}<span class="${scope === "public" ? "badge-public" : "badge-private"}">${scope === "public" ? "公开" : "私人"}</span></div>
-              <div class="admin-row-meta">${escHtml(host)}${item.desc ? " · " + escHtml(item.desc) : ""}</div>
-            </div>
-            <div class="admin-row-actions">
-              <a class="action-btn btn-accent" href="${escHtml(item.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;">打开</a>
-              ${canDel ? `<button type="button" class="action-btn btn-danger" data-dellink="${escHtml(item.id)}">删除</button>` : ""}
-            </div>
-          `;
-          const delBtn = row.querySelector("[data-dellink]");
-          if (delBtn) {
-            delBtn.addEventListener("click", async () => {
+          const card = document.createElement("a");
+          card.className = "quick-card link-ext-card";
+          card.id = "link-ext-" + item.scope + "-" + item.id;
+          card.href = item.url;
+          card.target = "_blank";
+          card.rel = "noopener noreferrer";
+          const iconHtml = '<span class="svg-ico">' + ((window.SVG_ICONS && window.SVG_ICONS.link) || "") + "</span>";
+          card.innerHTML = `
+            <div class="folder-ico">${iconHtml}</div>
+            <div>
+              <h3>${escHtml(item.title)}</h3>
+              <p>${escHtml(item.desc || host)}</p>
+              <div class="quick-meta">
+                <span class="mini-tag">外链</span>
+                <span class="game-scope-badge ${item.scope === "public" ? "game-scope-global" : "game-scope-mine"}">${item.scope === "public" ? "站长添加" : "我的"}</span>
+                <span class="mini-tag">${escHtml(host)}</span>
+              </div>
+            </div>`;
+          const canDel = item.scope === "private" || isCurrentUserAdmin;
+          if (canDel) {
+            const del = document.createElement("span");
+            del.setAttribute("role", "button");
+            del.className = "game-del-btn";
+            del.textContent = "删除";
+            del.addEventListener("pointerdown", (e) => e.stopPropagation());
+            del.addEventListener("click", async (e) => {
+              e.preventDefault(); e.stopPropagation();
               if (!confirm(`确定删除外链「${item.title}」吗？`)) return;
-              const { ok, data } = await callAuthApi({ action: "links_delete", id: item.id, scope });
+              const { ok, data } = await callAuthApi({ action: "links_delete", id: item.id, scope: item.scope });
               if (!ok || !data || !data.ok) return showToast((data && data.error) || "删除失败");
               applyCustomLinksPayload(data);
               showToast("已删除外链");
             });
+            card.appendChild(del);
           }
-          container.appendChild(row);
+          linksGrid.appendChild(card);
         });
+        if (typeof window.__renderDirFolders === "function") window.__renderDirFolders();
       }
 
       function applyCustomLinksPayload(data) {
         const pub = Array.isArray(data.publicLinks) ? data.publicLinks : [];
         const priv = Array.isArray(data.privateLinks) ? data.privateLinks : [];
-        if (pubLinksCount) pubLinksCount.textContent = `${pub.length} 条`;
-        if (privLinksCount) privLinksCount.textContent = `${priv.length} 条`;
-        if (pubLinksList) renderCustomLinksGroup(pub, pubLinksList, "public");
-        if (privLinksList) renderCustomLinksGroup(priv, privLinksList, "private");
+        renderCustomLinks(pub, priv);
       }
 
       async function loadCustomLinks() {
