@@ -2922,8 +2922,8 @@
       border:1px solid rgba(76,201,240,0.45); color:#bae6fd; }
     .cat-manage-row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
     .cat-manage-row input, .cat-manage-row select { flex:1; min-width:130px; }
-    .game-card-wrap { position:relative; }
-    .game-del-btn { position:absolute; top:10px; right:10px; z-index:2; padding:4px 10px; border-radius:8px;
+    .game-ext-card { position:relative; }
+    .game-del-btn { position:absolute; top:10px; right:48px; cursor:pointer; z-index:2; padding:4px 10px; border-radius:8px;
       border:1px solid rgba(251,113,133,0.55); background:rgba(251,113,133,0.18); color:#fecdd3;
       font-size:11.5px; cursor:pointer; font-family:inherit; }
     .game-scope-badge { font-size:11px; padding:2px 8px; border-radius:999px; }
@@ -4868,8 +4868,7 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
             <span>点击卡片在新标签页打开</span>
           </div>
 
-          <div class="portal-grid" id="gamesDynamicGrid" style="margin-bottom:14px;"></div>
-          <div class="portal-grid">
+          <div class="portal-grid" id="gamesGrid">
             <button type="button" class="quick-card" id="openQuizBtn">
               <div class="folder-ico"><span class="svg-ico" data-icon="book-open"></span></div>
               <div>
@@ -4894,17 +4893,6 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
               </div>
             </button>
 
-            <button type="button" class="quick-card is-slot" data-game-slot="3">
-              <div class="folder-ico"><span class="svg-ico" data-icon="dice"></span></div>
-              <div>
-                <h3>游戏外链合集</h3>
-                <p>把常玩的网页游戏加到上面的列表里。</p>
-                <div class="quick-meta">
-                  <span class="mini-tag">外链</span>
-                  <span class="mini-tag">自己添加</span>
-                </div>
-              </div>
-            </button>
           </div>
         </section>
 
@@ -11970,45 +11958,44 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
       }
       function renderGames() {
         updateGameScopeBadge();
-        const grid = document.getElementById("gamesDynamicGrid");
+        const grid = document.getElementById("gamesGrid");
         if (!grid) return;
+        // 外链卡片与站内游戏同网格混排：先清掉旧外链卡（可能已被文件夹系统移走）
+        document.querySelectorAll(".game-ext-card").forEach((el) => el.remove());
         const mine = loadMyGames();
         const all = [
           ...globalGames.map((g) => ({ ...g, scope: "global" })),
           ...mine.map((g) => ({ ...g, scope: "mine" }))
         ];
-        grid.innerHTML = "";
-        if (!all.length) {
-          grid.innerHTML = '<div class="empty-state">暂无游戏外链，在上方添加后这里会出现游戏卡片。</div>';
-          return;
-        }
         all.forEach((g) => {
           let host = g.url;
           try { host = new URL(g.url).hostname; } catch (_) {}
-          const wrap = document.createElement("div");
-          wrap.className = "game-card-wrap";
           const card = document.createElement("a");
-          card.className = "quick-card";
+          card.className = "quick-card game-ext-card";
+          card.id = "game-ext-" + g.scope + "-" + g.id;
           card.href = g.url;
           card.target = "_blank";
           card.rel = "noopener noreferrer";
+          const iconHtml = g.icon ? escHtml(g.icon)
+            : '<span class="svg-ico">' + ((window.SVG_ICONS && window.SVG_ICONS.gamepad) || "") + "</span>";
           card.innerHTML = `
-            <div class="folder-ico">${escHtml(g.icon || "")}</div>
+            <div class="folder-ico">${iconHtml}</div>
             <div>
               <h3>${escHtml(g.title)}</h3>
               <p>${escHtml(g.desc || host)}</p>
               <div class="quick-meta">
+                <span class="mini-tag">外链</span>
                 <span class="game-scope-badge ${g.scope === "global" ? "game-scope-global" : "game-scope-mine"}">${g.scope === "global" ? "站长添加" : "我的"}</span>
                 <span class="mini-tag">${escHtml(host)}</span>
               </div>
             </div>`;
-          wrap.appendChild(card);
           const canDel = g.scope === "mine" || isCurrentUserAdmin;
           if (canDel) {
-            const del = document.createElement("button");
-            del.type = "button";
+            const del = document.createElement("span");
+            del.setAttribute("role", "button");
             del.className = "game-del-btn";
             del.textContent = "删除";
+            del.addEventListener("pointerdown", (e) => e.stopPropagation());
             del.addEventListener("click", async (e) => {
               e.preventDefault(); e.stopPropagation();
               if (!confirm(`确定删除游戏「${g.title}」吗？`)) return;
@@ -12024,10 +12011,11 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
                 showToast("已删除全局游戏外链");
               }
             });
-            wrap.appendChild(del);
+            card.appendChild(del);
           }
-          grid.appendChild(wrap);
+          grid.appendChild(card);
         });
+        if (typeof window.__renderDirFolders === "function") window.__renderDirFolders();
       }
       async function loadGames() {
         renderGames();
@@ -14118,7 +14106,7 @@ g12b: {
         const SCOPES = [
           { id: "portal", grids: ["#portalGrid"] },
           { id: "ai-hub", grids: ["#view-ai-hub .portal-grid"] },
-          { id: "games", grids: ["#gamesDynamicGrid", "#view-games .portal-grid:not(#gamesDynamicGrid)"] },
+          { id: "games", grids: ["#gamesGrid"] },
           { id: "links", grids: ["#view-links .portal-grid"] }
         ];
         function dirEsc(x){return String(x==null?"":x).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
