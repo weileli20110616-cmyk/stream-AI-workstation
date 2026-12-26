@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261226.1830" />
+  <meta name="app-version" content="20261226.1845" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -9960,7 +9960,12 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
 
           let grammarError = false;
           let aiText = "";
-          await appendAiReply(fetchClaudeReply(text).then((r) => {
+          // 含中文直接封号（本地判定，不调 API）；纯英文走 DeepSeek 检测语法错误
+          const hasChinese = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/.test(text);
+          const replyPromise = hasChinese
+            ? Promise.resolve({ grammarError: true })
+            : fetchClaudeReply(text);
+          await appendAiReply(replyPromise.then((r) => {
             if (r.grammarError) {
               // 直接跳原来那两个封号小对话：先播第一句，播完紧接着第二句 + 封号卡
               grammarError = true;
