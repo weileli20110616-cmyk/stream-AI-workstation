@@ -3005,13 +3005,11 @@
  * - 排版层级靠字重、字距、灰度区分，不靠彩色和发光。
  * - 只改颜色/边框/阴影/圆角/字距/blur，不动尺寸与定位，布局不变。
  *
- * 注意：html[data-tone] 的旧色调变量一并覆盖，色调切换按钮将不再改变
- * 配色（统一为本方案）；如需保留多色调，删掉下面选择器里的 html[data-tone]。
+ * 注意：主题配色由文件顶部 html[data-tone] 变量 + 本文件末尾的主题修复块控制。
  */
 
 /* ================= 变量 ================= */
-:root,
-html[data-tone] {
+:root {
   --bg-deep: #101014;
   --win-bg: rgba(24, 24, 29, 0.8);
   --pane-bg: rgba(30, 30, 36, 0.66);
@@ -3448,6 +3446,102 @@ a:focus-visible,
     backdrop-filter: blur(12px) saturate(110%);
     -webkit-backdrop-filter: blur(12px) saturate(110%);
   }
+}
+
+/* ===== 主题配色修复：默认恢复原蓝紫，各主题真正生效 =====
+   上一版覆盖层用 :root, html[data-tone] 把所有主题统一成深灰琥珀，
+   导致切换无效。现改为：默认（极光紫）= 原深蓝紫渐变+蓝紫强调；
+   冰晶蓝/樱花绯/翡翠森/落日橘走文件顶部 html[data-tone] 变量；
+   深灰琥珀保留为可选主题 graphite。下面只补 --accent 系变量和
+   覆盖层里写死的灰/琥珀色，让它们跟随主题变量。 */
+:root {
+  --bg-deep: #0c0a24;
+  --win-bg: rgba(24, 20, 58, 0.62);
+  --pane-bg: rgba(34, 28, 76, 0.56);
+  --card-bg: rgba(42, 35, 90, 0.62);
+  --card-hover: rgba(62, 52, 126, 0.72);
+  --input-bg: rgba(16, 13, 42, 0.62);
+  --text: #f4f1ff;
+  --text-2: #cbc3ee;
+  --text-3: #9890c4;
+  --border: rgba(255, 255, 255, 0.16);
+  --border-soft: rgba(255, 255, 255, 0.09);
+  --cyan: #4cc9f0;
+  --cyan-strong: #38bdf8;
+  --violet: #a78bfa;
+  --danger: #fb7185;
+  --accent: #38bdf8;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+  --accent-grad: linear-gradient(135deg, #38bdf8 0%, #818cf8 55%, #c084fc 100%);
+  --glass-bg: rgba(22, 18, 56, 0.42);
+  --glass-bg-strong: rgba(28, 22, 68, 0.56);
+  --glass-card: rgba(255, 255, 255, 0.08);
+  --glass-card-hover: rgba(255, 255, 255, 0.13);
+  --ai-input-bg: rgba(12, 10, 36, 0.46);
+  --msg-ai: rgba(28, 23, 66, 0.54);
+  --msg-user: rgba(56, 189, 248, 0.24);
+  --glass-border: rgba(255, 255, 255, 0.22);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  --glow-1: rgba(139, 92, 246, 0.58);
+  --glow-2: rgba(56, 189, 248, 0.48);
+  --glow-3: rgba(59, 130, 246, 0.52);
+  --glow-4: rgba(192, 132, 252, 0.44);
+  --base-grad: linear-gradient(135deg, #0b0824 0%, #17103f 45%, #0d1e44 100%);
+}
+html[data-tone="ice"] { --accent: #06b6d4; --accent-ink: #ffffff; --accent-soft: rgba(6, 182, 212, 0.16); }
+html[data-tone="sakura"] { --accent: #ec4899; --accent-ink: #ffffff; --accent-soft: rgba(236, 72, 153, 0.16); }
+html[data-tone="emerald"] { --accent: #10b981; --accent-ink: #ffffff; --accent-soft: rgba(16, 185, 129, 0.16); }
+html[data-tone="sunset"] { --accent: #f97316; --accent-ink: #ffffff; --accent-soft: rgba(249, 115, 22, 0.16); }
+html[data-tone="graphite"] {
+  --bg-deep: #101014;
+  --win-bg: rgba(24, 24, 29, 0.8);
+  --pane-bg: rgba(30, 30, 36, 0.66);
+  --card-bg: rgba(255, 255, 255, 0.045);
+  --card-hover: rgba(255, 255, 255, 0.075);
+  --input-bg: rgba(255, 255, 255, 0.04);
+  --text: #ececf0; --text-2: #b8b8c0; --text-3: #8a8a94;
+  --border: rgba(255, 255, 255, 0.09); --border-soft: rgba(255, 255, 255, 0.06);
+  --cyan: #d9a441; --cyan-strong: #c08f2e; --violet: #a8a8b2; --danger: #d97a7a;
+  --accent: #d9a441; --accent-ink: #1c1507; --accent-soft: rgba(217, 164, 65, 0.13);
+  --accent-grad: linear-gradient(0deg, #d9a441, #d9a441);
+  --glass-bg: rgba(24, 24, 29, 0.62); --glass-bg-strong: rgba(28, 28, 34, 0.78);
+  --glass-card: rgba(255, 255, 255, 0.045); --glass-card-hover: rgba(255, 255, 255, 0.075);
+  --ai-input-bg: rgba(255, 255, 255, 0.04);
+  --msg-ai: rgba(255, 255, 255, 0.04); --msg-user: rgba(217, 164, 65, 0.14);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --glow-1: rgba(217, 164, 65, 0.05); --glow-2: rgba(255, 255, 255, 0.03);
+  --glow-3: rgba(255, 255, 255, 0.025); --glow-4: rgba(217, 164, 65, 0.035);
+  --base-grad: linear-gradient(180deg, #131318 0%, #0e0e11 100%);
+}
+/* 背景层恢复主题光晕+渐变（graphite 的光晕变量本身很淡） */
+.wallpaper::before {
+  background:
+    radial-gradient(ellipse 62% 56% at 12% 18%, var(--glow-1), transparent 65%),
+    radial-gradient(ellipse 56% 52% at 88% 16%, var(--glow-2), transparent 62%),
+    radial-gradient(ellipse 66% 58% at 78% 85%, var(--glow-3), transparent 66%),
+    radial-gradient(ellipse 56% 56% at 18% 88%, var(--glow-4), transparent 64%),
+    var(--base-grad);
+}
+.wallpaper.has-custom-bg::before { opacity: 0; }
+::selection { background: var(--accent-soft); color: var(--text); }
+.taskbar { background: var(--win-bg); }
+.modal { background: color-mix(in srgb, var(--bg-deep) 84%, transparent); }
+.toast { background: color-mix(in srgb, var(--bg-deep) 90%, transparent); }
+.claude-composer { background: var(--glass-bg-strong); }
+input:focus, select:focus, textarea:focus, .auth-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.dropzone:hover, .dropzone.dragover { border-color: var(--accent); }
+.tool-cat-badge, .game-scope-mine {
+  background: var(--accent-soft); border-color: var(--accent); color: var(--text);
+}
+.claude-msg-user { border-color: var(--accent-soft); }
+.auth-logo { background: var(--accent-grad); color: #fff; }
+button:focus-visible, a:focus-visible, [role="button"]:focus-visible {
+  outline-color: var(--accent);
 }
 
 /* ===== 工具文件夹 ===== */
@@ -3912,6 +4006,20 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
   .tf-head-actions { margin-left: 0; }
   .tf-modal { padding: 18px; }
 }
+
+/* 文件夹与工具卡同网格混排：新建文件夹虚线卡 */
+.tf-new-card {
+  border: 1.5px dashed rgba(255, 255, 255, 0.28) !important;
+  background: transparent !important;
+  align-items: center !important;
+  justify-content: center;
+  color: var(--text-2, #cbc3ee);
+  cursor: pointer;
+  min-height: 92px;
+}
+.tf-new-card:hover { border-color: var(--accent, #38bdf8) !important; color: var(--text, #f4f1ff); }
+.tf-new-card .tf-new-ico svg { width: 22px; height: 22px; }
+.tf-new-card h3 { font-size: 14px; font-weight: 600; }
 
 /* ===== 每日六科 ===== */
 /* 每日六科 */
@@ -6041,6 +6149,10 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
             <span class="swatch-dot" style="background:linear-gradient(135deg,#f59e0b,#f97316,#fb7185);"></span>
             <span>落日橘</span>
           </button>
+          <button type="button" class="theme-swatch" data-tone-choice="graphite">
+            <span class="swatch-dot" style="background:linear-gradient(135deg,#26262e,#d9a441);"></span>
+            <span>石墨灰</span>
+          </button>
         </div>
 
         <div class="theme-section-title" style="margin-top:18px;">自定义背景图</div>
@@ -6181,7 +6293,8 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
         ice: "冰晶蓝",
         sakura: "樱花绯",
         emerald: "翡翠森",
-        sunset: "落日橘"
+        sunset: "落日橘",
+        graphite: "石墨灰"
       };
 
       function applyUserBg(dataUrl) {
@@ -11004,40 +11117,34 @@ textarea.tf-input { resize: vertical; min-height: 58px; line-height: 1.55; }
     return btn;
   }
 
+  function newFolderCard() {
+    var btn = el("button", "quick-card tf-new-card");
+    btn.type = "button";
+    btn.innerHTML =
+      '<span class="tf-new-ico">' + icon("folder-plus") + "</span>" +
+      "<h3>新建文件夹</h3>";
+    btn.addEventListener("click", function () { openFolderModal(null, null); });
+    return btn;
+  }
+
   function renderMain(bar, groups, cards) {
     bar.innerHTML = "";
     var barInner = el("div", "tf-bar");
     barInner.appendChild(el("span", "tf-hint",
       "把工具卡拖到文件夹上即可放入；手机上长按工具卡拖动。也可以点卡片右上角的按钮分配。"));
-    var newBtn = el("button", "tf-new-btn", icon("folder-plus") + "<span>新建文件夹</span>");
-    newBtn.type = "button";
-    newBtn.addEventListener("click", function () { openFolderModal(null, null); });
-    barInner.appendChild(newBtn);
     bar.appendChild(barInner);
 
     groups.innerHTML = "";
     var folders = state.data.folders;
     var loose = uncategorizedTools();
 
-    if (folders.length) {
-      groups.appendChild(el("div", "tf-section-title",
-        "文件夹 <small>" + folders.length + " 个</small>"));
-      var fGrid = el("div", "portal-grid tf-grid");
-      folders.forEach(function (f) { fGrid.appendChild(folderCard(f)); });
-      groups.appendChild(fGrid);
-    }
-
-    if (loose.length) {
-      if (folders.length) {
-        groups.appendChild(el("div", "tf-section-title",
-          "未分类工具 <small>" + loose.length + " 个</small>"));
-      }
-      var tGrid = el("div", "portal-grid tf-grid");
-      loose.forEach(function (toolId) { if (cards[toolId]) tGrid.appendChild(cards[toolId]); });
-      groups.appendChild(tGrid);
-    } else if (folders.length) {
-      groups.appendChild(el("div", "empty-state", "所有工具都已放入文件夹。"));
-    }
+    /* 文件夹卡与工具卡同一网格混排，不再分区分标题；
+       新建文件夹入口是网格里的一张虚线卡。 */
+    var grid = el("div", "portal-grid tf-grid");
+    folders.forEach(function (f) { grid.appendChild(folderCard(f)); });
+    loose.forEach(function (toolId) { if (cards[toolId]) grid.appendChild(cards[toolId]); });
+    grid.appendChild(newFolderCard());
+    groups.appendChild(grid);
 
     if (!folders.length && !loose.length) {
       groups.appendChild(el("div", "empty-state", "暂无工具。"));
