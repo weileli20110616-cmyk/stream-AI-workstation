@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261231.2240" />
+  <meta name="app-version" content="20261231.2250" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -1853,6 +1853,34 @@
       margin-left: 6px; vertical-align: 2px;
     }
     .admin-chat-badge.show { display: inline-block; }
+    /* 主页一级选项卡 */
+    .main-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
+    .main-tab {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 9px 16px; border-radius: 999px; cursor: pointer;
+      border: 1px solid var(--border-soft); background: rgba(255,255,255,0.05);
+      color: var(--ui-fg, #fff); font-size: 14px; font-weight: 600;
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      transition: background .18s ease, border-color .18s ease;
+    }
+    .main-tab .svg-ico svg { width: 17px; height: 17px; }
+    .main-tab:hover { background: rgba(255,255,255,0.12); }
+    .main-tab.active { background: rgba(76,201,240,0.22); border-color: rgba(76,201,240,0.55); }
+    .main-tab .admin-chat-badge { margin-left: 2px; }
+    .tb-app .admin-chat-badge {
+      position: absolute; top: -3px; right: -5px; margin: 0;
+      min-width: 15px; height: 15px; line-height: 15px; font-size: 10px; padding: 0 4px;
+    }
+    /* 公共留言板 */
+    .board-list { display: flex; flex-direction: column; gap: 10px; max-height: 54vh; min-height: 180px; overflow-y: auto; padding: 12px; border: 1px solid var(--border-soft); border-radius: 12px; background: rgba(255,255,255,0.03); margin-bottom: 10px; }
+    .board-row { border: 1px solid var(--border-soft); border-radius: 12px; padding: 9px 13px; background: rgba(255,255,255,0.05); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    .board-row.mine { background: linear-gradient(135deg, rgba(56,189,248,0.20), rgba(167,139,250,0.20)); }
+    .board-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-3); margin-bottom: 4px; }
+    .board-name { font-weight: 700; color: var(--ui-fg, #fff); font-size: 13px; }
+    .board-admin-tag { font-size: 10.5px; padding: 1px 7px; border-radius: 999px; background: rgba(56,189,248,0.25); color: #7dd3fc; }
+    .board-del { margin-left: auto; border: none; background: none; color: var(--text-3); cursor: pointer; font-size: 12px; padding: 2px 6px; }
+    .board-del:hover { color: #fb7185; }
+    .board-body { font-size: 14px; line-height: 1.65; white-space: pre-wrap; word-break: break-word; color: var(--text); }
     .admin-chat-status { font-size: 12.5px; color: var(--text-3); line-height: 1.6; margin-bottom: 10px; }
     .admin-chat-list {
       display: flex; flex-direction: column; gap: 10px;
@@ -4812,6 +4840,17 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
             </div>
           </div>
 
+          <!-- 主页一级选项卡 -->
+          <nav class="main-tabs" aria-label="主导航">
+            <button type="button" class="main-tab active" data-main-tab="portal"><span class="svg-ico" data-icon="home"></span>主页</button>
+            <button type="button" class="main-tab" data-main-tab="tools"><span class="svg-ico" data-icon="wrench"></span>工具箱</button>
+            <button type="button" class="main-tab" data-main-tab="ai-hub"><span class="svg-ico" data-icon="chat"></span>AI api调用</button>
+            <button type="button" class="main-tab" data-main-tab="games"><span class="svg-ico" data-icon="gamepad"></span>游戏合集</button>
+            <button type="button" class="main-tab" data-main-tab="xiaoluo"><span class="svg-ico" data-icon="message"></span>和小洛聊天<span class="admin-chat-badge" id="xlChatTabBadge"></span></button>
+            <button type="button" class="main-tab" data-main-tab="board"><span class="svg-ico" data-icon="book-open"></span>留言板</button>
+            <button type="button" class="main-tab" data-main-tab="drive"><span class="svg-ico" data-icon="drive"></span>临时网盘</button>
+          </nav>
+
           <!-- 每日更新公告栏 -->
           <div class="portal-notice" id="portalAnnouncement">
             <div class="portal-notice-head">
@@ -4863,7 +4902,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
             </button>
 
             <button type="button" class="quick-card" id="openXiaoluoChatBtn">
-              <div class="folder-ico"><span class="svg-ico" data-icon="chat"></span></div>
+              <div class="folder-ico"><span class="svg-ico" data-icon="message"></span></div>
               <div>
                 <h3>和小洛聊天<span class="admin-chat-badge" id="xlChatBadge"></span></h3>
                 <p>登录后就能和小洛聊天、提建议，小洛巡检时回复。</p>
@@ -4923,6 +4962,36 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
             <div class="admin-chat-compose">
               <textarea id="xlChatInput" maxlength="2000" placeholder="给小洛发消息…（Enter 发送，Shift+Enter 换行）"></textarea>
               <button type="button" class="action-btn btn-accent admin-chat-send" id="xlChatSendBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>
+                发送
+              </button>
+            </div>
+          </div>
+        </section>
+
+
+        <!-- 公共留言板（所有用户公开可见） -->
+        <section id="view-board" class="view">
+          <div class="crumb-bar">
+            <button type="button" class="back-pill" id="backFromBoard">← 返回主页</button>
+            <div class="crumb-trail">主页 / <b>留言板</b></div>
+          </div>
+          <div class="hero-panel">
+            <h1>留言板</h1>
+            <div class="hero-pill">所有人都能看，登录后可以留言</div>
+          </div>
+          <div class="glass-panel">
+            <div class="panel-title">
+              <span>公共留言板</span>
+              <button type="button" class="action-btn" id="boardRefreshBtn">刷新</button>
+            </div>
+            <div class="admin-chat-status" id="boardStatus">这里的留言所有访客都能看到。登录后可以发留言，自己的留言可以删；页面每 20 秒自动刷新。</div>
+            <div class="board-list" id="boardList">
+              <div class="empty-state">还没有留言，来发第一条吧。</div>
+            </div>
+            <div class="admin-chat-compose">
+              <textarea id="boardInput" maxlength="500" placeholder="写点什么…（Enter 发送，Shift+Enter 换行，最多 500 字）"></textarea>
+              <button type="button" class="action-btn btn-accent admin-chat-send" id="boardSendBtn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>
                 发送
               </button>
@@ -6468,6 +6537,8 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       <button type="button" class="tb-app" id="tbTools" title="工具箱"><span class="svg-ico" data-icon="wrench"></span></button>
       <button type="button" class="tb-app" id="tbAi" title="AI 接口调用"><span class="svg-ico" data-icon="chat"></span></button>
       <button type="button" class="tb-app" id="tbGames" title="游戏合集"><span class="svg-ico" data-icon="gamepad"></span></button>
+      <button type="button" class="tb-app" id="tbBoard" title="留言板"><span class="svg-ico" data-icon="book-open"></span></button>
+      <button type="button" class="tb-app" id="tbXiaoluo" title="和小洛聊天"><span class="svg-ico" data-icon="message"></span><span class="admin-chat-badge" id="xlChatTbBadge"></span></button>
       <button type="button" class="tb-app" id="tbTone" title="切换色调"><span class="svg-ico" data-icon="palette"></span></button>
     </div>
     <div class="tb-right">
@@ -6701,6 +6772,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       const tbTools = document.getElementById("tbTools");
       const tbAi = document.getElementById("tbAi");
       const tbGames = document.getElementById("tbGames");
+      const tbXiaoluo = document.getElementById("tbXiaoluo");
       const tbTone = document.getElementById("tbTone");
       const toneBtn = document.getElementById("toneBtn");
       const authToneBtn = document.getElementById("authToneBtn");
@@ -7810,7 +7882,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           if (typeof fn === "function") { try { fn(folders[scope] || null); } catch (_) {} }
         });
       };
-      const VALID_VIEWS = new Set(["portal","tools","ai-hub","games","quiz","tavern","epub","links","novel","rng","wheel","convert","focus","drive","admin","claude","ai","xiaoluo"]);
+      const VALID_VIEWS = new Set(["portal","tools","ai-hub","games","quiz","tavern","epub","links","novel","rng","wheel","convert","focus","drive","admin","claude","ai","xiaoluo","board"]);
       function viewFromHash(h) {
         const key = String(h || "").replace(/^#/, "");
         if (key === "admin" && !isCurrentUserAdmin) return "portal";
@@ -7887,11 +7959,21 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         if (vFocus) vFocus.classList.toggle("active", name === "focus");
         const vXiaoluo = document.getElementById("view-xiaoluo");
         if (vXiaoluo) vXiaoluo.classList.toggle("active", name === "xiaoluo");
+        const vBoard = document.getElementById("view-board");
+        if (vBoard) vBoard.classList.toggle("active", name === "board");
 
         tbPortal.classList.toggle("active", name === "portal");
         tbTools.classList.toggle("active", ["tools","epub","links","novel","rng","wheel","convert","focus"].includes(name));
         tbAi.classList.toggle("active", name === "ai-hub" || name === "ai" || name === "claude");
         tbGames.classList.toggle("active", ["games","quiz","tavern"].includes(name));
+        if (tbXiaoluo) tbXiaoluo.classList.toggle("active", name === "xiaoluo");
+        const tbBoardEl = document.getElementById("tbBoard");
+        if (tbBoardEl) tbBoardEl.classList.toggle("active", name === "board");
+        const mainTabOf = { portal: "portal", tools: "tools", epub: "tools", links: "tools", novel: "tools",
+          rng: "tools", wheel: "tools", convert: "tools", focus: "tools", "ai-hub": "ai-hub", ai: "ai-hub",
+          claude: "ai-hub", games: "games", quiz: "games", tavern: "games", xiaoluo: "xiaoluo", board: "board", drive: "drive" };
+        document.querySelectorAll("[data-main-tab]").forEach((b) =>
+          b.classList.toggle("active", b.dataset.mainTab === mainTabOf[name]));
 
         document.body.classList.toggle("mode-ai", name === "ai");
         document.body.classList.toggle("mode-claude", name === "claude");
@@ -7946,6 +8028,10 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           windowTabTitle.textContent = "逍遥不是逍遥王4323的工具站 — 和小洛聊天";
           taskbarLabel.textContent = "和小洛聊天";
           if (typeof window.__loadXiaoluoChat === "function") window.__loadXiaoluoChat();
+        } else if (name === "board") {
+          windowTabTitle.textContent = "逍遥不是逍遥王4323的工具站 — 留言板";
+          taskbarLabel.textContent = "留言板";
+          if (typeof window.__loadBoard === "function") window.__loadBoard();
         } else if (name === "admin") {
           windowTabTitle.textContent = "逍遥不是逍遥王4323的工具站 — 管理后台";
           taskbarLabel.textContent = "管理后台";
@@ -7993,7 +8079,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       const BACK_TARGETS = { backFromTools: "portal", backFromAiHub: "portal", backFromGames: "portal",
         backFromQuiz: "games", backFromTavern: "games", backFromLinks: "tools", backToPortal: "tools",
         backFromNovel: "tools", backFromRng: "tools", backFromWheel: "tools", backFromConvert: "tools",
-        backFromDrive: "portal", backFromAdmin: "portal", backFromXiaoluo: "portal", aiBackHubBtn: "ai-hub", claudeBackBtn: "ai-hub" };
+        backFromDrive: "portal", backFromAdmin: "portal", backFromXiaoluo: "portal", backFromBoard: "portal", aiBackHubBtn: "ai-hub", claudeBackBtn: "ai-hub" };
       document.addEventListener("click", (e) => {
         const folderBack = e.target.closest(".tf-back-btn, .drive-back-card");
         const pill = e.target.closest(".back-pill, #aiBackHubBtn, #claudeBackBtn");
@@ -8043,6 +8129,21 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       tbTools.addEventListener("click", () => showView("tools"));
       tbAi.addEventListener("click", () => showView("ai-hub"));
       tbGames.addEventListener("click", () => showView("games"));
+      const openXiaoluoTab = () => {
+        if (!window.currentUserEmail) showToast("先登录账号再和小洛聊天");
+        showView("xiaoluo");
+      };
+      if (tbXiaoluo) tbXiaoluo.addEventListener("click", openXiaoluoTab);
+      const tbBoardBtn = document.getElementById("tbBoard");
+      if (tbBoardBtn) tbBoardBtn.addEventListener("click", () => showView("board"));
+      const backFromBoardBtn = document.getElementById("backFromBoard");
+      if (backFromBoardBtn) backFromBoardBtn.addEventListener("click", () => showView("portal"));
+      document.querySelectorAll("[data-main-tab]").forEach((b) => {
+        b.addEventListener("click", () => {
+          if (b.dataset.mainTab === "xiaoluo") openXiaoluoTab();
+          else showView(b.dataset.mainTab);
+        });
+      });
 
       document.querySelectorAll("[data-game-slot]").forEach((btn) => {
         btn.addEventListener("click", () => showToast("该游戏槽位已预留，自己添加！"));
@@ -11129,10 +11230,10 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       }
       function renderXiaoluoChat(messages, unread) {
         const list = Array.isArray(messages) ? messages : [];
-        if (xlChatBadge) {
+        {
           const n = Number(unread) || 0;
-          xlChatBadge.textContent = n > 99 ? "99+" : String(n);
-          xlChatBadge.classList.toggle("show", n > 0);
+          [xlChatBadge, document.getElementById("xlChatTabBadge"), document.getElementById("xlChatTbBadge")]
+            .forEach((b) => { if (!b) return; b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("show", n > 0); });
         }
         const lastId = list.length ? String(list[list.length - 1].id || "") : "";
         if (lastId === xlChatLastId && xlChatList.dataset.rendered === "1") return;
@@ -11199,6 +11300,98 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       document.getElementById("xlChatRefreshBtn").addEventListener("click", loadXiaoluoChat);
       setInterval(() => { if (currentUserEmail && !document.hidden) loadXiaoluoChat(); }, 15000);
       setTimeout(loadXiaoluoChat, 3500);
+
+      // ---------- 公共留言板（所有用户公开可见，登录可发） ----------
+      const boardList = document.getElementById("boardList");
+      const boardInput = document.getElementById("boardInput");
+      const boardSendBtn = document.getElementById("boardSendBtn");
+      const boardStatus = document.getElementById("boardStatus");
+      let boardLastSig = "";
+      let boardSending = false;
+      function boardViewActive() {
+        const v = document.getElementById("view-board");
+        return !!(v && v.classList.contains("active"));
+      }
+      function boardStatusText() {
+        if (!currentUserEmail) return "这里的留言所有访客都能看到。先登录账号就能发留言；页面每 20 秒自动刷新。";
+        return "这里的留言所有访客都能看到。自己的留言可以删" + (isCurrentUserAdmin ? "，你是管理员，可以删任意留言" : "") + "；页面每 20 秒自动刷新。";
+      }
+      function renderBoard(messages) {
+        const list = Array.isArray(messages) ? messages : [];
+        const sig = list.map((m) => m.id).join(",");
+        if (sig === boardLastSig && boardList.dataset.rendered === "1") return;
+        const nearBottom = boardList.scrollHeight - boardList.scrollTop - boardList.clientHeight < 120;
+        boardLastSig = sig;
+        boardList.dataset.rendered = "1";
+        if (!list.length) {
+          boardList.innerHTML = '<div class="empty-state">还没有留言，来发第一条吧。</div>';
+          return;
+        }
+        boardList.innerHTML = list.map((m) => {
+          return '<div class="board-row' + (m.mine ? " mine" : "") + '">' +
+            '<div class="board-head"><span class="board-name">' + escHtml(m.name || "用户") + '</span>' +
+            (m.isAdmin ? '<span class="board-admin-tag">管理员</span>' : "") +
+            '<span>' + fmtTime(m.createdAt) + '</span>' +
+            (m.canDelete ? '<button type="button" class="board-del" data-board-del="' + escHtml(m.id) + '">删除</button>' : "") +
+            '</div><div class="board-body">' + escHtml(m.content) + '</div></div>';
+        }).join("");
+        if (nearBottom || boardViewActive()) boardList.scrollTop = boardList.scrollHeight;
+      }
+      async function loadBoard() {
+        try {
+          const { ok, data } = await callAuthApi({ action: "board_list" });
+          if (ok && data && data.ok) {
+            boardStatus.textContent = boardStatusText();
+            renderBoard(data.messages);
+          } else if (data && data.error === "未知操作") {
+            boardStatus.textContent = "留言板已就绪，部署后端 v10 后可用（当前后端还是旧版）。";
+            if (boardList.dataset.rendered !== "1") boardList.innerHTML = '<div class="empty-state">部署后端 v10 后可用。</div>';
+          }
+        } catch (_) { /* 网络抖动静默 */ }
+      }
+      window.__loadBoard = loadBoard;
+      async function sendBoard() {
+        const content = boardInput.value.trim();
+        if (!content || boardSending) return;
+        if (!currentUserEmail) { showToast("先登录账号再留言"); return; }
+        boardSending = true;
+        boardSendBtn.disabled = true;
+        try {
+          const { ok, data } = await callAuthApi({ action: "board_send", content });
+          if (ok && data && data.ok) {
+            boardInput.value = "";
+            boardLastSig = "";
+            renderBoard(data.messages);
+            boardList.scrollTop = boardList.scrollHeight;
+          } else if (data && data.error === "未知操作") {
+            showToast("部署后端 v10 后才能发送");
+          } else {
+            showToast((data && data.error) || "发送失败，请重试");
+          }
+        } catch (_) {
+          showToast("发送失败，请检查网络");
+        } finally {
+          boardSending = false;
+          boardSendBtn.disabled = false;
+        }
+      }
+      boardSendBtn.addEventListener("click", sendBoard);
+      boardInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendBoard(); }
+      });
+      document.getElementById("boardRefreshBtn").addEventListener("click", loadBoard);
+      boardList.addEventListener("click", async (e) => {
+        const btn = e.target.closest("[data-board-del]");
+        if (!btn) return;
+        if (!confirm("删除这条留言？")) return;
+        try {
+          const { ok, data } = await callAuthApi({ action: "board_delete", id: btn.dataset.boardDel });
+          if (ok && data && data.ok) { boardLastSig = ""; renderBoard(data.messages); }
+          else showToast((data && data.error) || "删除失败");
+        } catch (_) { showToast("删除失败，请检查网络"); }
+      });
+      setInterval(() => { if (!document.hidden && boardViewActive()) loadBoard(); }, 20000);
+
 
 
       // ---------- 网页版小说下载 + AI 翻译 + 纯 JS EPUB 打包 ----------
