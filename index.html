@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261231.2255" />
+  <meta name="app-version" content="20261231.2245" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -4931,7 +4931,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
               <span>和小洛聊天</span>
               <button type="button" class="action-btn" id="xlChatRefreshBtn">刷新</button>
             </div>
-            <div class="admin-chat-status" id="xlChatStatus">登录后就能在这里和小洛聊天、提建议。小洛巡检时会看并回复，不是实时秒回；页面每 15 秒自动刷新。聊天和建议都可以，网站修改只听管理员的。</div>
+            <div class="admin-chat-status" id="xlChatStatus">登录后就能在这里和小洛聊天、提建议。小洛巡检时会看并回复，不是实时秒回；页面每 20 秒自动刷新，可手动刷新。聊天和建议都可以，网站修改只听管理员的。</div>
             <div class="admin-chat-list" id="xlChatList">
               <div class="empty-state">还没有消息，在下面给小洛发第一条吧。</div>
             </div>
@@ -6020,7 +6020,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
               <span>和小洛聊天（管理员线程）</span>
               <button type="button" class="action-btn" id="adminChatRefreshBtn">刷新</button>
             </div>
-            <div class="admin-chat-status" id="adminChatStatus">在学校机房登录管理员账号就能在这里给小洛发消息。小洛巡检时会看并回复，不是实时秒回；页面每 15 秒自动刷新。</div>
+            <div class="admin-chat-status" id="adminChatStatus">在学校机房登录管理员账号就能在这里给小洛发消息。小洛巡检时会看并回复，不是实时秒回；页面每 20 秒自动刷新，可手动刷新。</div>
             <div class="admin-chat-list" id="adminChatList">
               <div class="empty-state">加载中…</div>
             </div>
@@ -11131,7 +11131,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         try {
           const { ok, data } = await callAuthApi({ action: "admin_chat_list", mark_read: adminChatPaneActive() });
           if (ok && data && data.ok) {
-            adminChatStatus.textContent = "在学校机房登录管理员账号就能在这里给小洛发消息。小洛巡检时会看并回复，不是实时秒回；页面每 15 秒自动刷新。";
+            adminChatStatus.textContent = "在学校机房登录管理员账号就能在这里给小洛发消息。小洛巡检时会看并回复，不是实时秒回；页面每 20 秒自动刷新，可手动刷新。";
             renderAdminChat(data.messages, adminChatPaneActive() ? 0 : data.unreadForAdmin);
           } else if (data && data.error === "未知操作") {
             adminChatStatus.textContent = "聊天框已就绪，部署后端 v9 后可用（当前后端还是旧版）。";
@@ -11172,7 +11172,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       adminTabs.forEach((btn) => {
         if (btn.dataset.adminTab === "chat") btn.addEventListener("click", () => setTimeout(loadAdminChat, 0));
       });
-      setInterval(() => { if (isCurrentUserAdmin && !document.hidden) loadAdminChat(); }, 15000);
+      setInterval(() => { if (isCurrentUserAdmin && !document.hidden) loadAdminChat(); }, 20000);
       setTimeout(() => { if (isCurrentUserAdmin) loadAdminChat(); }, 3000);
 
       // ---------- 和小洛聊天（每个登录用户自己的线程） ----------
@@ -11190,8 +11190,8 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       }
       function xlChatStatusText() {
         if (!currentUserEmail) return "先登录账号，就能在这里和小洛聊天、提建议。";
-        if (isCurrentUserAdmin) return "你是管理员，在这里发的指令小洛会执行。小洛巡检时会看并回复，不是实时秒回；页面每 15 秒自动刷新。";
-        return "聊天和建议都可以，网站修改只听管理员的。小洛巡检时会看并回复，不是实时秒回；页面每 15 秒自动刷新。";
+        if (isCurrentUserAdmin) return "你是管理员，在这里发的指令小洛会执行。小洛巡检时会看并回复，不是实时秒回；页面每 20 秒自动刷新，可手动刷新。";
+        return "聊天和建议都可以，网站修改只听管理员的。小洛巡检时会看并回复，不是实时秒回；页面每 20 秒自动刷新，可手动刷新。";
       }
       function renderXiaoluoChat(messages, unread) {
         const list = Array.isArray(messages) ? messages : [];
@@ -11263,7 +11263,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendXiaoluoChat(); }
       });
       document.getElementById("xlChatRefreshBtn").addEventListener("click", loadXiaoluoChat);
-      setInterval(() => { if (currentUserEmail && !document.hidden) loadXiaoluoChat(); }, 15000);
+      setInterval(() => { if (currentUserEmail && !document.hidden) loadXiaoluoChat(); }, 20000);
       setTimeout(loadXiaoluoChat, 3500);
 
       // ---------- 公共留言板（所有用户公开可见，登录可发） ----------
