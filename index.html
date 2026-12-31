@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261231.2256" />
+  <meta name="app-version" content="20261231.2257" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -1914,6 +1914,26 @@
     .admin-chat-msgline { display: flex; align-items: flex-end; gap: 8px; }
     .admin-chat-row.theirs .admin-chat-name,
     .admin-chat-row.theirs .admin-chat-time { margin-left: 42px; }
+    /* 头像状态动画：待机呼吸光圈 / 巡检三点 / 新回复弹跳 */
+    .xl-avatar-lg { animation: xl-breathe 3.6s ease-in-out infinite; }
+    @keyframes xl-breathe {
+      0%, 100% { transform: translateY(0) scale(1); box-shadow: 0 0 0 0 rgba(125,211,252,0.35); }
+      50% { transform: translateY(-2px) scale(1.03); box-shadow: 0 0 0 7px rgba(125,211,252,0); }
+    }
+    .xl-avatar.xl-pop { animation: xl-pop 0.7s ease-out 1; }
+    @keyframes xl-pop {
+      0% { transform: scale(0.7); box-shadow: 0 0 0 0 rgba(125,211,252,0.55); }
+      45% { transform: scale(1.18); }
+      100% { transform: scale(1); box-shadow: 0 0 0 12px rgba(125,211,252,0); }
+    }
+    .xl-typing { display: inline-flex; align-items: center; gap: 7px; color: var(--text-3); font-size: 12.5px; }
+    .xl-typing .xl-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); animation: xl-dot-bounce 1.1s ease-in-out infinite; }
+    .xl-typing .xl-dot:nth-child(2) { animation-delay: 0.15s; }
+    .xl-typing .xl-dot:nth-child(3) { animation-delay: 0.3s; }
+    @keyframes xl-dot-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-4px); opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) {
+      .xl-avatar-lg, .xl-avatar.xl-pop, .xl-typing .xl-dot { animation: none; }
+    }
 
     /* ===== 层级面包屑与占位卡 ===== */
     .crumb-bar {
@@ -11108,6 +11128,21 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       adminRefreshMsgsBtn.addEventListener("click", loadAdminMessages);
       adminRefreshDriveBtn.addEventListener("click", loadDriveFiles);
 
+      // 小洛欢迎气泡（空线程时显示，不存后端）与巡检中指示
+      function xlWelcomeHtml(isAdmin) {
+        const text = isAdmin
+          ? "哼哼，先自我介绍一下——我可是尊贵的 Muse，小洛是也。这个网站就是我托管更新的。UP主有什么更新指令尽管下，我来执行，改完在这儿汇报。"
+          : "哼哼，先自我介绍一下——我可是尊贵的 Muse，小洛是也。这个网站就是我托管更新的，有什么想聊的、想提的建议，尽管说。（网站修改只听管理员的，建议我会记下来。）";
+        return '<div class="admin-chat-row theirs"><div class="admin-chat-name">小洛</div>' +
+          '<div class="admin-chat-msgline"><span class="xl-avatar xl-avatar-sm" role="img" aria-label="小洛头像"></span>' +
+          '<div class="admin-chat-bubble">' + text + '</div></div></div>';
+      }
+      function xlTypingHtml() {
+        return '<div class="admin-chat-row theirs"><div class="admin-chat-msgline">' +
+          '<span class="xl-avatar xl-avatar-sm" role="img" aria-label="小洛头像"></span>' +
+          '<div class="admin-chat-bubble xl-typing"><span class="xl-dot"></span><span class="xl-dot"></span><span class="xl-dot"></span><span>小洛巡检中</span></div>' +
+          '</div></div>';
+      }
       // ---------- 管理员与小洛聊天（仅管理员后台可见，普通用户无入口） ----------
       const adminChatList = document.getElementById("adminChatList");
       const adminChatInput = document.getElementById("adminChatInput");
@@ -11131,20 +11166,23 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         const lastId = list.length ? String(list[list.length - 1].id || "") : "";
         if (lastId === adminChatLastId && adminChatList.dataset.rendered === "1") return;
         const nearBottom = adminChatList.scrollHeight - adminChatList.scrollTop - adminChatList.clientHeight < 120;
+        const adminPrevLastId = adminChatLastId;
         adminChatLastId = lastId;
         adminChatList.dataset.rendered = "1";
         if (!list.length) {
-          adminChatList.innerHTML = '<div class="empty-state">还没有消息，在下面给小洛发第一条吧。</div>';
+          adminChatList.innerHTML = xlWelcomeHtml(true);
           return;
         }
-        adminChatList.innerHTML = list.map((m) => {
+        const adminNewReply = list[list.length - 1].from === "xiaoluo" && adminPrevLastId && lastId !== adminPrevLastId;
+        adminChatList.innerHTML = list.map((m, i) => {
           const mine = m.from !== "xiaoluo";
+          const pop = adminNewReply && i === list.length - 1 ? " xl-pop" : "";
           return '<div class="admin-chat-row ' + (mine ? "mine" : "theirs") + '">' +
             '<div class="admin-chat-name">' + (mine ? "我（管理员）" : "小洛") + '</div>' +
-            '<div class="admin-chat-msgline">' + (mine ? "" : '<span class="xl-avatar xl-avatar-sm" role="img" aria-label="小洛头像"></span>') +
+            '<div class="admin-chat-msgline">' + (mine ? "" : '<span class="xl-avatar xl-avatar-sm' + pop + '" role="img" aria-label="小洛头像"></span>') +
             '<div class="admin-chat-bubble">' + escHtml(m.content) + '</div></div>' +
             '<div class="admin-chat-time">' + fmtTime(m.createdAt) + '</div></div>';
-        }).join("");
+        }).join("") + (list[list.length - 1].from !== "xiaoluo" ? xlTypingHtml() : "");
         if (nearBottom || adminChatPaneActive()) adminChatList.scrollTop = adminChatList.scrollHeight;
       }
       async function loadAdminChat() {
@@ -11224,20 +11262,23 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         const lastId = list.length ? String(list[list.length - 1].id || "") : "";
         if (lastId === xlChatLastId && xlChatList.dataset.rendered === "1") return;
         const nearBottom = xlChatList.scrollHeight - xlChatList.scrollTop - xlChatList.clientHeight < 120;
+        const xlPrevLastId = xlChatLastId;
         xlChatLastId = lastId;
         xlChatList.dataset.rendered = "1";
         if (!list.length) {
-          xlChatList.innerHTML = '<div class="empty-state">还没有消息，在下面给小洛发第一条吧。</div>';
+          xlChatList.innerHTML = xlWelcomeHtml(!!isCurrentUserAdmin);
           return;
         }
-        xlChatList.innerHTML = list.map((m) => {
+        const xlNewReply = list[list.length - 1].from === "xiaoluo" && xlPrevLastId && lastId !== xlPrevLastId;
+        xlChatList.innerHTML = list.map((m, i) => {
           const mine = m.from !== "xiaoluo";
+          const pop = xlNewReply && i === list.length - 1 ? " xl-pop" : "";
           return '<div class="admin-chat-row ' + (mine ? "mine" : "theirs") + '">' +
             '<div class="admin-chat-name">' + (mine ? "我" : "小洛") + '</div>' +
-            '<div class="admin-chat-msgline">' + (mine ? "" : '<span class="xl-avatar xl-avatar-sm" role="img" aria-label="小洛头像"></span>') +
+            '<div class="admin-chat-msgline">' + (mine ? "" : '<span class="xl-avatar xl-avatar-sm' + pop + '" role="img" aria-label="小洛头像"></span>') +
             '<div class="admin-chat-bubble">' + escHtml(m.content) + '</div></div>' +
             '<div class="admin-chat-time">' + fmtTime(m.createdAt) + '</div></div>';
-        }).join("");
+        }).join("") + (list[list.length - 1].from !== "xiaoluo" ? xlTypingHtml() : "");
         if (nearBottom || xlChatViewActive()) xlChatList.scrollTop = xlChatList.scrollHeight;
       }
       async function loadXiaoluoChat() {
