@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261231.2330" />
+  <meta name="app-version" content="20261231.2335" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -4842,6 +4842,25 @@ body, .quick-card, .quick-card h3, .hero-panel h1, .panel-title,
 .bg-crop-tab.active { background:rgba(255,255,255,0.20); border-color:#fff;
   box-shadow:inset 0 0 0 1px rgba(255,255,255,0.55); }
 
+
+/* Claude 模拟器：模型下拉菜单 + 工具栏激活态 */
+.claude-model-wrap { position: relative; display: inline-flex; }
+button.claude-model-pill { cursor: pointer; font-family: inherit; }
+button.claude-model-pill:hover { background: rgba(255,255,255,0.10); color: #ececec; }
+.claude-model-menu { position: absolute; top: calc(100% + 8px); left: 0; z-index: 60; min-width: 230px;
+  background: #262624; border: 1px solid rgba(255,255,255,0.12); border-radius: 12px; padding: 6px;
+  box-shadow: 0 16px 40px rgba(0,0,0,0.5); display: none; }
+.claude-model-menu.open { display: block; }
+.claude-model-opt { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px;
+  border: none; background: transparent; color: #ececec; font-family: inherit; text-align: left;
+  padding: 9px 10px; border-radius: 8px; cursor: pointer; font-size: 13.5px; }
+.claude-model-opt:hover { background: rgba(255,255,255,0.07); }
+.claude-model-opt small { display: block; color: #9e9d95; font-size: 11.5px; margin-top: 2px; }
+.claude-model-opt .claude-model-check { color: #d97757; font-weight: 700; visibility: hidden; }
+.claude-model-opt.active .claude-model-check { visibility: visible; }
+.claude-toolbar button.active { color: #d97757; background: rgba(217,119,87,0.14); }
+.claude-toolbar button:active { transform: scale(0.92); }
+
 /* Claude 模拟器专属金色：标签小方块 + 发送按钮，不随主题/文字颜色变化 */
 body.mode-claude .claude-send-btn { background: #d97757 !important; color: #fff !important; }
 body.mode-claude .claude-send-btn:disabled { background: #464540 !important; color: #8c8b83 !important; }
@@ -6020,7 +6039,14 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
                   <path d="M12 2.2l1.45 6.1 4.95-3.95-2.75 5.65 6.15-.4-5.4 3.2 4.65 4.05-6.05-1.25.55 6.2L12 16.5l-3.55 5.3.55-6.2-6.05 1.25 4.65-4.05-5.4-3.2 6.15.4-2.75-5.65 4.95 3.95L12 2.2z" fill="#D97757"/>
                 </svg>
                 <span>Claude</span>
-                <span class="claude-model-pill">Sonnet 4 ▾</span>
+                <span class="claude-model-wrap">
+                  <button type="button" class="claude-model-pill" id="claudeModelBtn" aria-haspopup="true" aria-expanded="false" title="切换模型">Sonnet 4 ▾</button>
+                  <span class="claude-model-menu" id="claudeModelMenu" role="menu">
+                    <button type="button" class="claude-model-opt active" data-claude-model="sonnet" role="menuitem"><span>Sonnet 4<small>均衡，日常对话</small></span><span class="claude-model-check">✓</span></button>
+                    <button type="button" class="claude-model-opt" data-claude-model="opus" role="menuitem"><span>Opus 4<small>更深入、更详细</small></span><span class="claude-model-check">✓</span></button>
+                    <button type="button" class="claude-model-opt" data-claude-model="haiku" role="menuitem"><span>Haiku 3.5<small>更快、更简洁</small></span><span class="claude-model-check">✓</span></button>
+                  </span>
+                </span>
               </div>
               <div class="claude-top-actions">
                 <button type="button" class="claude-ghost-btn" id="claudeResetBtn">重开对话</button>
@@ -10201,6 +10227,15 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         const cComposerBox = document.getElementById("claudeComposerBox");
         const cReset = document.getElementById("claudeResetBtn");
         const cBack = document.getElementById("claudeBackBtn");
+        const cModelBtn = document.getElementById("claudeModelBtn");
+        const cModelMenu = document.getElementById("claudeModelMenu");
+        const CLAUDE_MODELS = {
+          sonnet: { label: "Sonnet 4", style: "Give a balanced, clear answer." },
+          opus: { label: "Opus 4", style: "Give a thorough, detailed, carefully reasoned answer." },
+          haiku: { label: "Haiku 3.5", style: "Give a brief, concise answer in a few sentences." }
+        };
+        let claudeModel = "sonnet";
+        let lastUserText = "";
 
         let turnCount = 0;
         let banned = false;
@@ -10208,13 +10243,13 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
 
         const STAR_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2.2l1.45 6.1 4.95-3.95-2.75 5.65 6.15-.4-5.4 3.2 4.65 4.05-6.05-1.25.55 6.2L12 16.5l-3.55 5.3.55-6.2-6.05 1.25 4.65-4.05-5.4-3.2 6.15.4-2.75-5.65 4.95 3.95L12 2.2z" fill="#D97757"/></svg>';
         const TOOLBAR_HTML = `
-          <div class="claude-toolbar" aria-hidden="true">
-            <button type="button" title="Copy"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button>
-            <button type="button" title="Share"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"></path><path d="M4 20v-7a4 4 0 0 1 4-4h12"></path></svg></button>
-            <button type="button" title="Play"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg></button>
-            <button type="button" title="Good response"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg></button>
-            <button type="button" title="Bad response"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg></button>
-            <button type="button" title="Retry"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg></button>
+          <div class="claude-toolbar">
+            <button type="button" data-act="copy" title="复制" aria-label="复制"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg></button>
+            <button type="button" data-act="share" title="分享" aria-label="分享"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"></path><path d="M4 20v-7a4 4 0 0 1 4-4h12"></path></svg></button>
+            <button type="button" data-act="speak" title="朗读" aria-label="朗读"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg></button>
+            <button type="button" data-act="like" title="点赞" aria-label="点赞"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"></path></svg></button>
+            <button type="button" data-act="dislike" title="点踩" aria-label="点踩"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17"></path></svg></button>
+            <button type="button" data-act="retry" title="重新生成" aria-label="重新生成"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"></path><path d="M21 3v5h-5"></path></svg></button>
           </div>
           <div class="claude-disclaimer">Claude is AI and can make mistakes.</div>
         `;
@@ -10242,7 +10277,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
                 <path d="M12 2.2l1.45 6.1 4.95-3.95-2.75 5.65 6.15-.4-5.4 3.2 4.65 4.05-6.05-1.25.55 6.2L12 16.5l-3.55 5.3.55-6.2-6.05 1.25 4.65-4.05-5.4-3.2 6.15.4-2.75-5.65 4.95 3.95L12 2.2z" fill="#D97757"/>
               </svg>
               <h2>有什么我可以帮你的？</h2>
-              <p>Claude Sonnet 4 · 已连接</p>
+              <p>Claude ${CLAUDE_MODELS[claudeModel].label} · 已连接</p>
             </div>
           `;
         }
@@ -10256,6 +10291,8 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         }
 
         function resetClaude() {
+          if (window.speechSynthesis) speechSynthesis.cancel();
+          lastUserText = "";
           turnCount = 0;
           chatHistory = [];
           busy = false;
@@ -10282,9 +10319,10 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
 
         // 界面/动画与原来完全一致：Thinking 850ms -> 逐字 34ms -> 工具栏 -> (封号卡 550ms)
         // replyPromise 可为字符串或 Promise<{text, triggerBan}>；等待期间保持 Thinking 动画
-        function appendAiReply(replyPromise, triggerBan) {
+        function appendAiReply(replyPromise, triggerBan, userText) {
           const wrap = document.createElement("div");
           wrap.className = "claude-msg-ai";
+          if (userText) wrap.dataset.userText = userText;
           wrap.innerHTML = `<div class="claude-thinking"><span class="claude-spin">${STAR_SVG}</span><span>Thinking...</span></div>`;
           cMessages.appendChild(wrap);
           scrollDown();
@@ -10345,7 +10383,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
             const enHistory = chatHistory.slice(-10).filter((m) => !HAS_CJK.test(m.content || ""));
             const { ok, status, data } = await callAuthApi({
               action: "claude_chat",
-              message: (text.slice(0, 900) + "\n\n[Instruction: Reply in English only. Do not use any Chinese characters in your reply.]").slice(0, 1000),
+              message: (text.slice(0, 900) + "\n\n[Instruction: Reply in English only. Do not use any Chinese characters in your reply. " + CLAUDE_MODELS[claudeModel].style + "]").slice(0, 1000),
               history: enHistory
             });
             if (ok && data && data.ok) {
@@ -10377,16 +10415,20 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           }
         }
 
-        async function sendClaude() {
+        async function sendClaude(retryText) {
           if (banned || busy) return;
-          const text = cInput.value.trim();
+          const isRetry = typeof retryText === "string" && retryText.trim();
+          const text = isRetry ? retryText.trim() : cInput.value.trim();
           if (!text) return;
 
           busy = true;
           turnCount += 1;
-          cInput.value = "";
-          cInput.style.height = "auto";
-          appendUserMsg(text);
+          lastUserText = text;
+          if (!isRetry) {
+            cInput.value = "";
+            cInput.style.height = "auto";
+            appendUserMsg(text);
+          }
 
           let grammarError = false;
           let aiText = "";
@@ -10403,7 +10445,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
             }
             aiText = r.text || "";
             return r;
-          }));
+          }), false, text);
           if (grammarError) {
             busy = true;
             await appendAiReply(BAN_LINE_2, true);
@@ -10414,7 +10456,90 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           }
         }
 
-        cSend.addEventListener("click", sendClaude);
+
+        // 模型下拉切换
+        function setClaudeModel(key) {
+          if (!CLAUDE_MODELS[key]) return;
+          claudeModel = key;
+          cModelBtn.textContent = CLAUDE_MODELS[key].label + " ▾";
+          cModelMenu.querySelectorAll("[data-claude-model]").forEach((b) =>
+            b.classList.toggle("active", b.dataset.claudeModel === key));
+          const emptyP = cMessages.querySelector(".claude-empty p");
+          if (emptyP) emptyP.textContent = "Claude " + CLAUDE_MODELS[key].label + " · 已连接";
+          cModelMenu.classList.remove("open");
+          cModelBtn.setAttribute("aria-expanded", "false");
+          showToast("已切换到 Claude " + CLAUDE_MODELS[key].label);
+        }
+        cModelBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const open = cModelMenu.classList.toggle("open");
+          cModelBtn.setAttribute("aria-expanded", String(open));
+        });
+        cModelMenu.addEventListener("click", (e) => {
+          const opt = e.target.closest("[data-claude-model]");
+          if (opt) setClaudeModel(opt.dataset.claudeModel);
+        });
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest(".claude-model-wrap")) {
+            cModelMenu.classList.remove("open");
+            cModelBtn.setAttribute("aria-expanded", "false");
+          }
+        });
+
+        // 回复工具栏：复制 / 分享 / 朗读 / 点赞 / 点踩 / 重新生成
+        async function claudeCopyText(text) {
+          try { await navigator.clipboard.writeText(text); return true; } catch (_) {}
+          const ta = document.createElement("textarea");
+          ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta); ta.select();
+          let ok = false;
+          try { ok = document.execCommand("copy"); } catch (_) {}
+          ta.remove();
+          return ok;
+        }
+        cMessages.addEventListener("click", async (e) => {
+          const btn = e.target.closest(".claude-toolbar button[data-act]");
+          if (!btn) return;
+          const wrap = btn.closest(".claude-msg-ai");
+          const textEl = wrap && wrap.querySelector(".claude-ai-text");
+          const text = textEl ? textEl.textContent.trim() : "";
+          const act = btn.dataset.act;
+          if (act === "copy") {
+            showToast(await claudeCopyText(text) ? "已复制" : "复制失败，请长按选择文本");
+          } else if (act === "share") {
+            if (navigator.share) {
+              try { await navigator.share({ text }); } catch (_) {}
+            } else {
+              showToast(await claudeCopyText(text) ? "已复制，可粘贴分享" : "分享失败");
+            }
+          } else if (act === "speak") {
+            if (!window.speechSynthesis) { showToast("当前浏览器不支持朗读"); return; }
+            if (speechSynthesis.speaking && btn.classList.contains("active")) {
+              speechSynthesis.cancel(); btn.classList.remove("active"); return;
+            }
+            speechSynthesis.cancel();
+            cMessages.querySelectorAll('.claude-toolbar button[data-act="speak"].active')
+              .forEach((b) => b.classList.remove("active"));
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = "en-US";
+            u.onend = u.onerror = () => btn.classList.remove("active");
+            btn.classList.add("active");
+            speechSynthesis.speak(u);
+          } else if (act === "like" || act === "dislike") {
+            const other = wrap.querySelector(`.claude-toolbar button[data-act="${act === "like" ? "dislike" : "like"}"]`);
+            if (other) other.classList.remove("active");
+            btn.classList.toggle("active");
+            if (btn.classList.contains("active")) showToast(act === "like" ? "已点赞" : "已点踩");
+          } else if (act === "retry") {
+            if (banned) { showToast("账号已封禁，点「重开对话」后再试"); return; }
+            if (busy) { showToast("正在回复中，稍等一下"); return; }
+            const q = (wrap && wrap.dataset.userText) || lastUserText;
+            if (!q) { showToast("没有可重新生成的问题"); return; }
+            sendClaude(q);
+          }
+        });
+
+        cSend.addEventListener("click", () => sendClaude());
         cInput.addEventListener("keydown", (e) => {
           if (e.key === "Enter" && !e.shiftKey) {
             e.preventDefault();
