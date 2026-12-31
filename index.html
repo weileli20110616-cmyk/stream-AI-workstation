@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261226.1920" />
+  <meta name="app-version" content="20261231.2215" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -4931,6 +4931,18 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
               </div>
             </button>
 
+            <button type="button" class="quick-card" id="openFocusBtn" data-tool-id="focus">
+              <div class="folder-ico"><span class="svg-ico" data-icon="clock"></span></div>
+              <div>
+                <h3>番茄专注钟</h3>
+                <p>25 分钟专注、5 分钟休息，时长可调，纯本地计时并记录今日完成轮数。</p>
+                <div class="quick-meta">
+                  <span class="mini-tag">纯本地</span>
+                  <span class="mini-tag">学习专注</span>
+                </div>
+              </div>
+            </button>
+
             <button type="button" class="quick-card" id="openLinksBtn" data-tool-id="links">
               <div class="folder-ico"><span class="svg-ico" data-icon="globe"></span></div>
               <div>
@@ -6143,6 +6155,39 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
                 <button type="button" class="action-btn btn-accent" id="wheelApplyBtn" style="width:100%;margin-top:10px;min-height:40px;">应用并保存选项</button>
               </div>
             </div>
+          </div>
+        </section>
+
+        <!-- 番茄专注钟 -->
+        <section id="view-focus" class="view">
+          <div class="crumb-bar">
+            <button type="button" class="back-pill" id="backFromFocus">← 返回工具箱</button>
+            <div class="crumb-trail">主页 / 工具箱 / <b>番茄专注钟</b></div>
+          </div>
+          <div class="hero-panel">
+            <h1>番茄专注钟</h1>
+            <div class="hero-pill">纯本地计时 · 不耗积分</div>
+          </div>
+          <div class="glass-panel" style="margin-bottom:14px;text-align:center;">
+            <div id="focusPhase" style="font-size:15px;opacity:.85;">准备专注</div>
+            <div id="focusClock" style="font-size:64px;font-weight:700;line-height:1.15;font-variant-numeric:tabular-nums;">25:00</div>
+            <div style="height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;margin:10px 0 16px;">
+              <div id="focusBar" style="height:100%;width:0%;border-radius:99px;background:var(--accent,#7c8cff);transition:width .5s linear;"></div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+              <button type="button" class="action-btn btn-accent" id="focusToggleBtn" style="min-width:140px;min-height:42px;">开始专注</button>
+              <button type="button" class="action-btn" id="focusResetBtn" style="min-height:42px;">重置</button>
+            </div>
+            <div id="focusToday" style="margin-top:12px;font-size:13px;opacity:.8;">今日完成 0 轮</div>
+          </div>
+          <div class="glass-panel">
+            <div class="novel-grid-opts">
+              <label class="novel-field"><span>专注分钟（1-180）</span>
+                <input type="number" id="focusWorkInput" min="1" max="180" value="25" /></label>
+              <label class="novel-field"><span>休息分钟（1-60）</span>
+                <input type="number" id="focusRestInput" min="1" max="60" value="5" /></label>
+            </div>
+            <p style="font-size:13px;opacity:.8;margin-top:10px;">专注结束后自动进入休息并响铃提示；切到其他页面计时继续，轮数保存在本机浏览器。</p>
           </div>
         </section>
 
@@ -7660,7 +7705,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           if (typeof fn === "function") { try { fn(folders[scope] || null); } catch (_) {} }
         });
       };
-      const VALID_VIEWS = new Set(["portal","tools","ai-hub","games","quiz","tavern","epub","links","novel","rng","wheel","convert","drive","admin","claude","ai"]);
+      const VALID_VIEWS = new Set(["portal","tools","ai-hub","games","quiz","tavern","epub","links","novel","rng","wheel","convert","focus","drive","admin","claude","ai"]);
       function viewFromHash(h) {
         const key = String(h || "").replace(/^#/, "");
         if (key === "admin" && !isCurrentUserAdmin) return "portal";
@@ -7733,9 +7778,11 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         if (vRng) vRng.classList.toggle("active", name === "rng");
         if (vWheel) vWheel.classList.toggle("active", name === "wheel");
         if (vConv) vConv.classList.toggle("active", name === "convert");
+        const vFocus = document.getElementById("view-focus");
+        if (vFocus) vFocus.classList.toggle("active", name === "focus");
 
         tbPortal.classList.toggle("active", name === "portal");
-        tbTools.classList.toggle("active", ["tools","epub","links","novel","rng","wheel","convert"].includes(name));
+        tbTools.classList.toggle("active", ["tools","epub","links","novel","rng","wheel","convert","focus"].includes(name));
         tbAi.classList.toggle("active", name === "ai-hub" || name === "ai" || name === "claude");
         tbGames.classList.toggle("active", ["games","quiz","tavern"].includes(name));
 
@@ -7781,6 +7828,9 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         } else if (name === "convert") {
           windowTabTitle.textContent = "工具箱 — 万能格式转换器";
           taskbarLabel.textContent = "格式转换";
+        } else if (name === "focus") {
+          windowTabTitle.textContent = "工具箱 — 番茄专注钟";
+          taskbarLabel.textContent = "番茄专注钟";
         } else if (name === "drive") {
           windowTabTitle.textContent = "逍遥不是逍遥王4323的工具站 — 临时网盘";
           taskbarLabel.textContent = "临时网盘";
@@ -11316,6 +11366,10 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       if (backFromConvert) backFromConvert.addEventListener("click", () => showView("tools"));
       if (backFromRng) backFromRng.addEventListener("click", () => showView("tools"));
       if (backFromWheel) backFromWheel.addEventListener("click", () => showView("tools"));
+      const openFocusBtn = document.getElementById("openFocusBtn");
+      const backFromFocus = document.getElementById("backFromFocus");
+      if (openFocusBtn) openFocusBtn.addEventListener("click", () => showView("focus"));
+      if (backFromFocus) backFromFocus.addEventListener("click", () => showView("tools"));
 
       // ---------- 小说下载 AI 翻译开关状态同步 ----------
       (function syncNovelTransSwitch() {
@@ -11349,6 +11403,75 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         return buf[0] / 4294967296;
       }
       window.__localRandInt = localRandInt;
+
+      // ---------- 番茄专注钟（本地计时） ----------
+      (function initFocus() {
+        const clockEl = document.getElementById("focusClock");
+        if (!clockEl) return;
+        const phaseEl = document.getElementById("focusPhase");
+        const barEl = document.getElementById("focusBar");
+        const toggleBtn = document.getElementById("focusToggleBtn");
+        const resetBtn = document.getElementById("focusResetBtn");
+        const workEl = document.getElementById("focusWorkInput");
+        const restEl = document.getElementById("focusRestInput");
+        const todayEl = document.getElementById("focusToday");
+        let phase = "work", total = 25 * 60, left = total, timer = null, endAt = 0;
+        const dayKey = () => "focus_rounds:" + new Date().toDateString();
+        const rounds = () => { try { return parseInt(localStorage.getItem(dayKey()) || "0", 10) || 0; } catch (_) { return 0; } };
+        function fmt(sec) { sec = Math.max(0, Math.ceil(sec)); return String(Math.floor(sec / 60)).padStart(2, "0") + ":" + String(sec % 60).padStart(2, "0"); }
+        function render() {
+          clockEl.textContent = fmt(left);
+          barEl.style.width = (total ? ((total - left) / total) * 100 : 0) + "%";
+          phaseEl.textContent = timer ? (phase === "work" ? "专注中" : "休息中") : (phase === "work" ? "准备专注" : "准备休息");
+          toggleBtn.textContent = timer ? "暂停" : (left < total ? "继续" : (phase === "work" ? "开始专注" : "开始休息"));
+          todayEl.textContent = "今日完成 " + rounds() + " 轮";
+        }
+        function beep() {
+          try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            [0, 0.25, 0.5].forEach((t) => {
+              const o = ctx.createOscillator(), g = ctx.createGain();
+              o.frequency.value = 880; g.gain.value = 0.12;
+              o.connect(g); g.connect(ctx.destination);
+              o.start(ctx.currentTime + t); o.stop(ctx.currentTime + t + 0.18);
+            });
+          } catch (_) {}
+          try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (_) {}
+        }
+        function setPhase(next) {
+          phase = next;
+          const mins = next === "work"
+            ? Math.min(180, Math.max(1, parseInt(workEl.value, 10) || 25))
+            : Math.min(60, Math.max(1, parseInt(restEl.value, 10) || 5));
+          total = left = mins * 60;
+        }
+        function stop() { if (timer) clearInterval(timer); timer = null; }
+        function tick() {
+          left = Math.max(0, (endAt - Date.now()) / 1000);
+          if (left <= 0) {
+            stop(); beep();
+            if (phase === "work") {
+              try { localStorage.setItem(dayKey(), String(rounds() + 1)); } catch (_) {}
+              if (typeof showToast === "function") showToast("专注完成，休息一下");
+              setPhase("rest");
+            } else {
+              if (typeof showToast === "function") showToast("休息结束，开始下一轮");
+              setPhase("work");
+            }
+          }
+          render();
+        }
+        toggleBtn.addEventListener("click", () => {
+          if (timer) { left = Math.max(0, (endAt - Date.now()) / 1000); stop(); render(); return; }
+          if (left >= total) setPhase(phase);
+          endAt = Date.now() + left * 1000;
+          timer = setInterval(tick, 250);
+          render();
+        });
+        resetBtn.addEventListener("click", () => { stop(); setPhase("work"); render(); });
+        [workEl, restEl].forEach((el) => el.addEventListener("change", () => { if (!timer) { setPhase(phase); render(); } }));
+        render();
+      })();
 
       // ---------- 随机数生成器（本地计算） ----------
       (function initRng() {
