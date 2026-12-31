@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261231.2250" />
+  <meta name="app-version" content="20261231.2255" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -1853,20 +1853,6 @@
       margin-left: 6px; vertical-align: 2px;
     }
     .admin-chat-badge.show { display: inline-block; }
-    /* 主页一级选项卡 */
-    .main-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 4px; }
-    .main-tab {
-      display: inline-flex; align-items: center; gap: 7px;
-      padding: 9px 16px; border-radius: 999px; cursor: pointer;
-      border: 1px solid var(--border-soft); background: rgba(255,255,255,0.05);
-      color: var(--ui-fg, #fff); font-size: 14px; font-weight: 600;
-      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
-      transition: background .18s ease, border-color .18s ease;
-    }
-    .main-tab .svg-ico svg { width: 17px; height: 17px; }
-    .main-tab:hover { background: rgba(255,255,255,0.12); }
-    .main-tab.active { background: rgba(76,201,240,0.22); border-color: rgba(76,201,240,0.55); }
-    .main-tab .admin-chat-badge { margin-left: 2px; }
     .tb-app .admin-chat-badge {
       position: absolute; top: -3px; right: -5px; margin: 0;
       min-width: 15px; height: 15px; line-height: 15px; font-size: 10px; padding: 0 4px;
@@ -4840,16 +4826,6 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
             </div>
           </div>
 
-          <!-- 主页一级选项卡 -->
-          <nav class="main-tabs" aria-label="主导航">
-            <button type="button" class="main-tab active" data-main-tab="portal"><span class="svg-ico" data-icon="home"></span>主页</button>
-            <button type="button" class="main-tab" data-main-tab="tools"><span class="svg-ico" data-icon="wrench"></span>工具箱</button>
-            <button type="button" class="main-tab" data-main-tab="ai-hub"><span class="svg-ico" data-icon="chat"></span>AI api调用</button>
-            <button type="button" class="main-tab" data-main-tab="games"><span class="svg-ico" data-icon="gamepad"></span>游戏合集</button>
-            <button type="button" class="main-tab" data-main-tab="xiaoluo"><span class="svg-ico" data-icon="message"></span>和小洛聊天<span class="admin-chat-badge" id="xlChatTabBadge"></span></button>
-            <button type="button" class="main-tab" data-main-tab="board"><span class="svg-ico" data-icon="book-open"></span>留言板</button>
-            <button type="button" class="main-tab" data-main-tab="drive"><span class="svg-ico" data-icon="drive"></span>临时网盘</button>
-          </nav>
 
           <!-- 每日更新公告栏 -->
           <div class="portal-notice" id="portalAnnouncement">
@@ -7969,11 +7945,6 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         if (tbXiaoluo) tbXiaoluo.classList.toggle("active", name === "xiaoluo");
         const tbBoardEl = document.getElementById("tbBoard");
         if (tbBoardEl) tbBoardEl.classList.toggle("active", name === "board");
-        const mainTabOf = { portal: "portal", tools: "tools", epub: "tools", links: "tools", novel: "tools",
-          rng: "tools", wheel: "tools", convert: "tools", focus: "tools", "ai-hub": "ai-hub", ai: "ai-hub",
-          claude: "ai-hub", games: "games", quiz: "games", tavern: "games", xiaoluo: "xiaoluo", board: "board", drive: "drive" };
-        document.querySelectorAll("[data-main-tab]").forEach((b) =>
-          b.classList.toggle("active", b.dataset.mainTab === mainTabOf[name]));
 
         document.body.classList.toggle("mode-ai", name === "ai");
         document.body.classList.toggle("mode-claude", name === "claude");
@@ -8138,12 +8109,6 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       if (tbBoardBtn) tbBoardBtn.addEventListener("click", () => showView("board"));
       const backFromBoardBtn = document.getElementById("backFromBoard");
       if (backFromBoardBtn) backFromBoardBtn.addEventListener("click", () => showView("portal"));
-      document.querySelectorAll("[data-main-tab]").forEach((b) => {
-        b.addEventListener("click", () => {
-          if (b.dataset.mainTab === "xiaoluo") openXiaoluoTab();
-          else showView(b.dataset.mainTab);
-        });
-      });
 
       document.querySelectorAll("[data-game-slot]").forEach((btn) => {
         btn.addEventListener("click", () => showToast("该游戏槽位已预留，自己添加！"));
@@ -11232,7 +11197,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         const list = Array.isArray(messages) ? messages : [];
         {
           const n = Number(unread) || 0;
-          [xlChatBadge, document.getElementById("xlChatTabBadge"), document.getElementById("xlChatTbBadge")]
+          [xlChatBadge, document.getElementById("xlChatTbBadge")]
             .forEach((b) => { if (!b) return; b.textContent = n > 99 ? "99+" : String(n); b.classList.toggle("show", n > 0); });
         }
         const lastId = list.length ? String(list[list.length - 1].id || "") : "";
