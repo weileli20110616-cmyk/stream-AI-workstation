@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261231.2350" />
+  <meta name="app-version" content="20261231.2400" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -6270,7 +6270,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
               <button type="button" class="action-btn btn-accent" id="novelParseBtn">解析目录</button>
             </div>
             <div id="novelBookMeta" style="margin-top:10px;font-size:12.5px;color:var(--text-2);display:none;"></div>
-            <div style="margin-top:12px;font-size:12.5px;color:var(--text-2);line-height:1.6;">本地解析：浏览器直接抓取并解析，不调用本站后端、不耗云端积分。部分站点禁止跨站读取（CORS），直连失败时请打开原页面复制目录页/章节页的网页源码或正文，粘贴到下面本地解析。</div>
+            <div style="margin-top:12px;font-size:12.5px;color:var(--text-2);line-height:1.6;">本地解析：浏览器直连抓取，不调用本站后端、不耗云端积分。站点禁止跨站读取（CORS）时会自动改走公共代理；仍失败会在下方日志写明原因和解决办法，也可打开原页面复制源码/正文粘贴到下面本地解析。</div>
             <textarea id="novelPasteInput" class="novel-input" rows="4" style="width:100%;margin-top:8px;resize:vertical;" placeholder="粘贴目录页源码（含章节链接）或单章正文，本地解析"></textarea>
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
               <button type="button" class="action-btn" id="novelPasteTocBtn">粘贴内容解析目录</button>
@@ -11839,21 +11839,40 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           return m ? m[1] : "";
         }
         function novelTocFromDoc(doc, baseUrl) {
-          const seen = new Set(); const chapters = [];
+          const byUrl = new Map(); let idx = 0;
           doc.querySelectorAll("a[href]").forEach((a) => {
             const title = (a.textContent || "").trim().replace(/\s+/g, " ");
             if (!title || title.length > 80) return;
             if (!/(第\s*[0-9一二三四五六七八九十百千]+\s*[章节回卷]|chapter\s*\d+|序章|楔子|番外|尾声)/i.test(title)) return;
             let url;
             try { url = new URL(a.getAttribute("href"), baseUrl).href; } catch (_) { return; }
-            if (seen.has(url)) return;
-            seen.add(url);
-            chapters.push({ title, url });
+            byUrl.set(url, { title, url, _i: idx++ });
           });
-          return chapters;
+          const list = [...byUrl.values()];
+          const cn = { "零":0,"一":1,"二":2,"三":3,"四":4,"五":5,"六":6,"七":7,"八":8,"九":9 };
+          const numOf = (t) => {
+            const m = t.match(/第\s*([0-9]+|[一二三四五六七八九十百千零]+)\s*[章节回]/);
+            if (!m) return null;
+            if (/^[0-9]+$/.test(m[1])) return parseInt(m[1], 10);
+            let total = 0, cur = 0;
+            for (const ch of m[1]) {
+              if (ch in cn) cur = cn[ch];
+              else if (ch === "十") { total += (cur || 1) * 10; cur = 0; }
+              else if (ch === "百") { total += (cur || 1) * 100; cur = 0; }
+              else if (ch === "千") { total += (cur || 1) * 1000; cur = 0; }
+            }
+            return total + cur;
+          };
+          const numbered = list.filter((c) => numOf(c.title) !== null).length;
+          if (numbered >= Math.max(3, list.length * 0.7)) {
+            list.sort((a, b) => (numOf(a.title) ?? 1e9) - (numOf(b.title) ?? 1e9) || a._i - b._i);
+          } else {
+            list.sort((a, b) => a._i - b._i);
+          }
+          return list.map(({ title, url }) => ({ title, url }));
         }
         function novelChapterFromDoc(doc) {
-          const sels = ["#content","#chaptercontent",".chapter-content","#BookText",".read-content","#htmlContent",".novel-content","article",".content"];
+          const sels = [".word_read",".novel_chapter","#content","#chaptercontent",".chapter-content","#BookText",".read-content","#htmlContent",".novel-content","#readcontent",".readcontent","article",".content"];
           let best = "";
           for (const sel of sels) {
             doc.querySelectorAll(sel).forEach((el) => {
@@ -11870,15 +11889,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           const h = doc.querySelector("h1,h2,.chapter-title,#title");
           return { title: h ? h.textContent.trim() : novelTitleOf(doc), content: best };
         }
-        async function novelFetchHtml(url) {
-          let resp;
-          try {
-            resp = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
-          } catch (e) {
-            throw new Error("浏览器直连失败（多半是该站禁止跨站读取 CORS）。请改用下方粘贴解析：打开原页面复制源码/正文粘贴进来，本地解析不走后端。");
-          }
-          if (!resp.ok) throw new Error("站点返回 HTTP " + resp.status + "，请检查链接，或改用下方粘贴解析。");
-          const buf = await resp.arrayBuffer();
+        function novelDecodeBuf(buf) {
           let text = new TextDecoder("utf-8").decode(buf);
           const m = text.slice(0, 2048).match(/charset=["']?([\w-]+)/i);
           if (m && /gbk|gb2312|gb18030/i.test(m[1])) {
@@ -11886,11 +11897,75 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           }
           return text;
         }
+        async function novelFetchOnce(url, timeoutMs) {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+          try {
+            const resp = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", signal: ctrl.signal });
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            return resp;
+          } finally { clearTimeout(timer); }
+        }
+        async function novelFetchHtml(url) {
+          let target;
+          try { target = new URL(url); } catch (_) {
+            throw new Error("链接格式不对：请粘贴完整的 http(s) 链接，例如 https://www.69shu.org/book/168966/ 。\n可尝试：1) 检查链接是否复制完整；2) 换目录页链接重试；3) 用下方粘贴解析。");
+          }
+          if (!/^https?:$/.test(target.protocol)) {
+            throw new Error("链接格式不对：只支持 http/https 链接。\n可尝试：换目录页链接，或用下方粘贴解析。");
+          }
+          const enc = encodeURIComponent(target.href);
+          const attempts = [
+            { name: "浏览器直连", run: async () => novelDecodeBuf(await (await novelFetchOnce(target.href, 8000)).arrayBuffer()) },
+            { name: "公共代理 allorigins", run: async () => {
+                const resp = await novelFetchOnce("https://api.allorigins.win/get?url=" + enc, 25000);
+                const data = await resp.json();
+                if (!data || !data.contents) throw new Error("代理返回空内容");
+                return data.contents;
+              } },
+            { name: "公共代理 allorigins-raw", run: async () => novelDecodeBuf(await (await novelFetchOnce("https://api.allorigins.win/raw?url=" + enc, 20000)).arrayBuffer()) },
+            { name: "公共代理 codetabs", run: async () => novelDecodeBuf(await (await novelFetchOnce("https://api.codetabs.com/v1/proxy?quest=" + enc, 20000)).arrayBuffer()) },
+          ];
+          const failures = [];
+          for (const att of attempts) {
+            try {
+              addLog("尝试" + att.name + "抓取…");
+              const html = await att.run();
+              if (!html || html.length < 300 || !/<[a-z][\s\S]*>/i.test(html)) throw new Error("返回内容不像网页（可能被站点拦截）");
+              addLog(att.name + "成功（" + html.length + " 字符）");
+              return html;
+            } catch (e) {
+              const why = e && e.name === "AbortError" ? "超时" : (e && e.message) || "失败";
+              failures.push(att.name + "：" + why);
+              addLog(att.name + "失败：" + why);
+            }
+          }
+          const joined = failures.join("；");
+          let kind = "跨站拦截/代理不可用";
+          if (/HTTP 40[13]/.test(joined)) kind = "站点拒绝访问（HTTP 401/403，可能需要登录或触发反爬）";
+          else if (/HTTP 404/.test(joined)) kind = "链接不存在（HTTP 404，章节/目录地址可能已变更）";
+          else if (failures.every((f) => /超时/.test(f))) kind = "网络超时";
+          throw new Error("抓取失败（" + kind + "）。各通道结果：" + joined +
+            "\n可尝试的解决办法：1) 点「解析目录」重试一次（公共代理偶尔抽风）；2) 换成书的目录页链接（不要章节页）；3) 打开原页面，复制网页源码粘贴到下方文本框，点「粘贴内容解析目录」——本地解析不走网络，一定可用；4) 单章正文可复制后点「粘贴内容作为一章」。");
+        }
         async function callNovelLocal(payload) {
           if (payload.action === "toc") {
             const html = await novelFetchHtml(payload.url);
             const doc = novelParseDoc(html, payload.url);
-            const chapters = novelTocFromDoc(doc, payload.url);
+            let chapters = novelTocFromDoc(doc, payload.url);
+            if (chapters.length < 10) {
+              const ml = [...doc.querySelectorAll("a[href]")].find((a) =>
+                /目录/.test(a.textContent || "") || /\/ml\d*\.html/i.test(a.getAttribute("href") || ""));
+              if (ml) {
+                try {
+                  const mlUrl = new URL(ml.getAttribute("href"), payload.url).href;
+                  addLog("目录页章节较少，自动跟随目录链接：" + mlUrl);
+                  const mlDoc = novelParseDoc(await novelFetchHtml(mlUrl), mlUrl);
+                  const more = novelTocFromDoc(mlDoc, mlUrl);
+                  if (more.length > chapters.length) chapters = more;
+                } catch (e) { addLog("跟随目录链接失败：" + ((e && e.message) || e)); }
+              }
+            }
             if (!chapters.length) {
               const ch = novelChapterFromDoc(doc);
               if (ch.content.length > 200) {
@@ -12149,8 +12224,11 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
             progressFill.style.width = "0%";
             progressText.textContent = `就绪（共 ${nState.chapters.length} 章）`;
             logEl.textContent = `解析完成！前 3 章示例：\n` + nState.chapters.slice(0, 3).map((c, i) => `${i + 1}. ${c.title}`).join("\n");
-          } catch (_) {
-            logEl.textContent = "本地解析失败：直连被站点拦截（CORS）时，请用下方粘贴解析。";
+          } catch (e) {
+            const msg = (e && e.message) || "未知错误";
+            logEl.textContent = "解析失败：" + msg;
+            showToast("解析失败，原因和解决办法见下方日志");
+            if (pasteInput) pasteInput.focus();
           } finally {
             parseBtn.disabled = false;
             parseBtn.textContent = "解析目录";
@@ -12214,8 +12292,8 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
                 exportTxtBtn.disabled = false;
                 exportEpubBtn.disabled = false;
               }
-            } catch (_) {
-              addLog(`[网络错误] ${ch.title}`);
+            } catch (e) {
+              addLog(`[抓取失败] ${ch.title} — ${(e && e.message) || "网络错误"}`);
             }
 
             const pct = Math.round(((i + 1) / slice.length) * 100);
