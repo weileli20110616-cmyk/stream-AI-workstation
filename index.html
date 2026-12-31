@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261231.2310" />
+  <meta name="app-version" content="20261231.2320" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -1901,6 +1901,9 @@
     }
     .admin-chat-send { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
     .admin-chat-send svg { width: 15px; height: 15px; }
+    .admin-chat-urgent { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; border-color: rgba(248,113,113,.65) !important; color: #fecaca !important; background: rgba(127,29,29,.28) !important; }
+    .admin-chat-urgent svg { width: 15px; height: 15px; }
+    .admin-chat-urgent:disabled { opacity: .55; }
     /* 小洛头像（雪夜礼盒少女，128x128 内嵌） */
     .xl-avatar {
       flex: none; border-radius: 50%; border: 1px solid var(--border-soft);
@@ -5108,6 +5111,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
             </div>
             <div class="admin-chat-compose">
               <textarea id="xlChatInput" maxlength="2000" placeholder="给小洛发消息…（Enter 发送，Shift+Enter 换行）"></textarea>
+              <button type="button" class="action-btn admin-chat-urgent" id="xlChatUrgentBtn" title="很急，立刻回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg>很急，立刻回</button>
               <button type="button" class="action-btn btn-accent admin-chat-send" id="xlChatSendBtn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>
                 发送
@@ -6197,6 +6201,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
             </div>
             <div class="admin-chat-compose">
               <textarea id="adminChatInput" maxlength="2000" placeholder="给小洛发消息…（Enter 发送，Shift+Enter 换行）"></textarea>
+              <button type="button" class="action-btn admin-chat-urgent" id="adminChatUrgentBtn" title="很急，立刻回"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z"/></svg>很急，立刻回</button>
               <button type="button" class="action-btn btn-accent admin-chat-send" id="adminChatSendBtn">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4Z"/></svg>
                 发送
@@ -11371,6 +11376,37 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           adminChatSendBtn.disabled = false;
         }
       }
+      async function sendAdminUrgent() {
+        if (adminChatSending) return;
+        const text = adminChatInput.value.trim();
+        const content = "【加急】" + (text || "很急，请立刻回复");
+        adminChatSending = true;
+        adminChatSendBtn.disabled = true;
+        const urgentBtn = document.getElementById("adminChatUrgentBtn");
+        if (urgentBtn) urgentBtn.disabled = true;
+        try {
+          const { ok, data } = await callAuthApi({ action: "admin_chat_send", content });
+          if (ok && data && data.ok) {
+            adminChatInput.value = "";
+            adminChatLastId = "";
+            renderAdminChat(data.messages, 0);
+            adminChatList.scrollTop = adminChatList.scrollHeight;
+            showToast("已加急，小洛看到会优先回复");
+            adminChatStatus.textContent = "已加急发送，小洛巡检到会优先回复（约每 5 分钟巡检一次）。";
+          } else if (data && data.error === "未知操作") {
+            showToast("部署后端 v9 后才能发送");
+          } else {
+            showToast((data && data.error) || "加急发送失败，请重试");
+          }
+        } catch (_) {
+          showToast("加急发送失败，请检查网络");
+        } finally {
+          adminChatSending = false;
+          adminChatSendBtn.disabled = false;
+          if (urgentBtn) urgentBtn.disabled = false;
+        }
+      }
+      document.getElementById("adminChatUrgentBtn").addEventListener("click", sendAdminUrgent);
       adminChatSendBtn.addEventListener("click", sendAdminChat);
       adminChatInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendAdminChat(); }
@@ -11481,6 +11517,38 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           xlChatSendBtn.disabled = false;
         }
       }
+      async function sendXiaoluoUrgent() {
+        if (xlChatSending) return;
+        if (!currentUserEmail) { showToast("先登录账号再和小洛聊天"); return; }
+        const text = xlChatInput.value.trim();
+        const content = "【加急】" + (text || "很急，请立刻回复");
+        xlChatSending = true;
+        xlChatSendBtn.disabled = true;
+        const urgentBtn = document.getElementById("xlChatUrgentBtn");
+        if (urgentBtn) urgentBtn.disabled = true;
+        try {
+          const { ok, data } = await callAuthApi({ action: "chat_send", content });
+          if (ok && data && data.ok) {
+            xlChatInput.value = "";
+            xlChatLastId = "";
+            renderXiaoluoChat(data.messages, 0);
+            xlChatList.scrollTop = xlChatList.scrollHeight;
+            showToast("已加急，小洛看到会优先回复");
+            xlChatStatus.textContent = "已加急发送，小洛巡检到会优先回复（约每 5 分钟巡检一次）。";
+          } else if (data && data.error === "未知操作") {
+            showToast("部署后端 v9 后才能发送");
+          } else {
+            showToast((data && data.error) || "加急发送失败，请重试");
+          }
+        } catch (_) {
+          showToast("加急发送失败，请检查网络");
+        } finally {
+          xlChatSending = false;
+          xlChatSendBtn.disabled = false;
+          if (urgentBtn) urgentBtn.disabled = false;
+        }
+      }
+      document.getElementById("xlChatUrgentBtn").addEventListener("click", sendXiaoluoUrgent);
       xlChatSendBtn.addEventListener("click", sendXiaoluoChat);
       xlChatInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendXiaoluoChat(); }
