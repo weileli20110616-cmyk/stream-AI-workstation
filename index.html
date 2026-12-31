@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261231.2410" />
+  <meta name="app-version" content="20261231.2420" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -5086,6 +5086,18 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
               </div>
             </button>
 
+            <button type="button" class="quick-card" id="openBoardBtn">
+              <div class="folder-ico"><span class="svg-ico" data-icon="book-open"></span></div>
+              <div>
+                <h3>留言板</h3>
+                <p>成员之间公开留言，所有访客都能看，登录后可发。</p>
+                <div class="quick-meta">
+                  <span class="mini-tag">全员可见</span>
+                  <span class="mini-tag">登录可发</span>
+                </div>
+              </div>
+            </button>
+
             <button type="button" class="quick-card" id="openDriveBtn">
               <div class="folder-ico"><span class="svg-ico" data-icon="drive"></span></div>
               <div>
@@ -8300,6 +8312,8 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       openDriveBtn.addEventListener("click", () => showView("drive"));
       const openXiaoluoChatBtn = document.getElementById("openXiaoluoChatBtn");
       if (openXiaoluoChatBtn) openXiaoluoChatBtn.addEventListener("click", () => showView("xiaoluo"));
+      const openBoardBtn = document.getElementById("openBoardBtn");
+      if (openBoardBtn) openBoardBtn.addEventListener("click", () => showView("board"));
       const backFromXiaoluo = document.getElementById("backFromXiaoluo");
       if (backFromXiaoluo) backFromXiaoluo.addEventListener("click", () => showView("portal"));
       openNovelBtn.addEventListener("click", () => showView("novel"));
