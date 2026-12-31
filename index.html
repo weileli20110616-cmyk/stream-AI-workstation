@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261231.2215" />
+  <meta name="app-version" content="20261231.2230" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -5869,13 +5869,18 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           <div class="glass-panel admin-pane" id="adminPane-claude">
             <div class="panel-title"><span>Claude 模拟器 · DeepSeek 共享 API（仅管理员）</span></div>
             <div style="font-size:13px;color:var(--text-2);line-height:1.7;margin-bottom:10px;">
-              所有用户共用站长的一个 DeepSeek API，由后端代理调用，Key 只存在 Netlify 环境变量
-              <b>DEEPSEEK_API_KEY</b> 里，前端不保存、普通用户无任何修改入口。
+              所有用户共用站长的一个 DeepSeek API，由后端代理调用。Key 可在下面由管理员修改（全服通用），
+              后台保存的优先；清空后恢复 Netlify 环境变量 <b>DEEPSEEK_API_KEY</b>。前端不保存、普通用户无任何修改入口。
               <span id="adminClaudeKeyState">Key 状态：未知（点刷新查看）</span>
             </div>
             <label style="display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:10px;">
               <input type="checkbox" id="adminClaudeEnabled" checked /> 启用 DeepSeek 回复（关闭后恢复原整活固定回复）
             </label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <input type="password" class="admin-input" id="adminClaudeApiKey" placeholder="修改 DeepSeek API Key（sk- 开头，留空不改）" autocomplete="new-password" style="flex:1;min-width:200px;margin:0;" />
+              <button type="button" class="action-btn btn-accent" id="adminSaveClaudeKeyBtn">保存 API Key</button>
+              <button type="button" class="action-btn" id="adminClearClaudeKeyBtn">清空（恢复环境变量）</button>
+            </div>
             <input type="text" class="admin-input" id="adminClaudeModel" placeholder="模型名，例如 deepseek-chat" />
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <button type="button" class="action-btn btn-accent" id="adminSaveClaudeBtn">保存设置</button>
@@ -10844,20 +10849,27 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       const adminClaudeEnabled = document.getElementById("adminClaudeEnabled");
       const adminClaudeModel = document.getElementById("adminClaudeModel");
       const adminClaudeKeyState = document.getElementById("adminClaudeKeyState");
+      const adminClaudeApiKey = document.getElementById("adminClaudeApiKey");
       async function loadClaudeConfig() {
         try {
           const { ok, data } = await callAuthApi({ action: "admin_get_claude_config" });
           if (ok && data && data.ok && data.config) {
             adminClaudeEnabled.checked = data.config.enabled !== false;
             adminClaudeModel.value = data.config.model || "deepseek-chat";
-            adminClaudeKeyState.textContent = data.config.keyConfigured
-              ? "Key 状态：已配置（环境变量 DEEPSEEK_API_KEY）"
-              : "Key 状态：未配置，请在 Netlify 环境变量里添加 DEEPSEEK_API_KEY";
+            if (data.config.keySource === "admin") {
+              adminClaudeKeyState.textContent = "Key 状态：后台已配置（" + (data.config.keyMasked || "sk-••••") + "），全服使用这个";
+            } else if (data.config.keySource === "env") {
+              adminClaudeKeyState.textContent = "Key 状态：使用环境变量 DEEPSEEK_API_KEY（" + (data.config.keyMasked || "sk-••••") + "）";
+            } else if (data.config.keyConfigured) {
+              adminClaudeKeyState.textContent = "Key 状态：已配置（后端部署 v7 后可在此修改）";
+            } else {
+              adminClaudeKeyState.textContent = "Key 状态：未配置，可在下面填入保存，或在 Netlify 环境变量里添加 DEEPSEEK_API_KEY";
+            }
           } else {
-            adminClaudeKeyState.textContent = "Key 状态：后端尚未上线 v6，部署后可查看。";
+            adminClaudeKeyState.textContent = "Key 状态：后端尚未上线，部署后可查看。";
           }
         } catch (_) {
-          adminClaudeKeyState.textContent = "Key 状态：读取失败（后端可能尚未上线 v6）。";
+          adminClaudeKeyState.textContent = "Key 状态：读取失败（后端可能尚未上线）。";
         }
       }
       document.getElementById("adminRefreshClaudeBtn").addEventListener("click", loadClaudeConfig);
@@ -10868,7 +10880,32 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           model: adminClaudeModel.value.trim() || "deepseek-chat"
         });
         if (ok && data && data.ok) { showToast("Claude 模拟器设置已保存"); loadClaudeConfig(); }
-        else showToast((data && data.error) || "保存失败（后端可能尚未上线 v6）");
+        else showToast((data && data.error) || "保存失败（后端可能尚未上线）");
+      });
+      document.getElementById("adminSaveClaudeKeyBtn").addEventListener("click", async () => {
+        const key = adminClaudeApiKey.value.trim();
+        if (!/^sk-[A-Za-z0-9_\-]{16,200}$/.test(key)) { showToast("API Key 格式不合法（应为 sk- 开头）"); return; }
+        const { ok, data } = await callAuthApi({
+          action: "admin_set_claude_config",
+          enabled: adminClaudeEnabled.checked,
+          model: adminClaudeModel.value.trim() || "deepseek-chat",
+          api_key: key
+        });
+        if (ok && data && data.ok) {
+          adminClaudeApiKey.value = "";
+          showToast(data.config && data.config.keySource === "admin" ? "API Key 已保存，全服生效" : "已保存（后端部署 v7 后生效）");
+          loadClaudeConfig();
+        } else showToast((data && data.error) || "保存失败（后端可能尚未上线 v7）");
+      });
+      document.getElementById("adminClearClaudeKeyBtn").addEventListener("click", async () => {
+        const { ok, data } = await callAuthApi({
+          action: "admin_set_claude_config",
+          enabled: adminClaudeEnabled.checked,
+          model: adminClaudeModel.value.trim() || "deepseek-chat",
+          api_key: ""
+        });
+        if (ok && data && data.ok) { adminClaudeApiKey.value = ""; showToast("后台 Key 已清空，恢复环境变量"); loadClaudeConfig(); }
+        else showToast((data && data.error) || "清空失败（后端可能尚未上线 v7）");
       });
       adminRefreshUsersBtn.addEventListener("click", loadAdminUsers);
       adminRefreshMsgsBtn.addEventListener("click", loadAdminMessages);
