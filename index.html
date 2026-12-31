@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261231.2320" />
+  <meta name="app-version" content="20261231.2330" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -10338,16 +10338,25 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           return { text: BAN_LINE_2, triggerBan: true, fallback: true };
         }
 
-        async function fetchClaudeReply(text) {
+        const HAS_CJK = /[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]/;
+        async function fetchClaudeReply(text, retry) {
           try {
+            // 纯前端约束英文回复：附加英文指令 + 过滤含中文的历史，避免模型被中文语境带偏
+            const enHistory = chatHistory.slice(-10).filter((m) => !HAS_CJK.test(m.content || ""));
             const { ok, status, data } = await callAuthApi({
               action: "claude_chat",
-              message: text.slice(0, 1000),
-              history: chatHistory.slice(-10)
+              message: (text.slice(0, 900) + "\n\n[Instruction: Reply in English only. Do not use any Chinese characters in your reply.]").slice(0, 1000),
+              history: enHistory
             });
             if (ok && data && data.ok) {
               if (data.grammar_error) return { grammarError: true };
               const reply = String(data.reply || "").trim();
+              if (reply && HAS_CJK.test(reply)) {
+                if (!retry) return fetchClaudeReply(text, true);
+                const enOnly = reply.replace(/[^\x00-\x7F]+/g, " ").replace(/\s+/g, " ").trim();
+                if (enOnly.length >= 2) return { text: enOnly, triggerBan: false };
+                return { text: "Hi! How can I help you today?", triggerBan: false };
+              }
               if (reply) return { text: reply, triggerBan: false };
               return fallbackReply();
             }
