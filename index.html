@@ -6,7 +6,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
-  <meta name="app-version" content="20261231.2450" />
+  <meta name="app-version" content="20270102.0950" />
   <script>
     window.__APP_VERSION__ = document.querySelector('meta[name="app-version"]').content;
     (function checkAppUpdate(){
@@ -5275,6 +5275,18 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
               </div>
             </button>
 
+            <button type="button" class="quick-card" id="openReviewBtn" data-tool-id="review">
+              <div class="folder-ico"><span class="svg-ico" data-icon="check"></span></div>
+              <div>
+                <h3>复习清单</h3>
+                <p>按科目列复习任务，勾选完成看进度，期末复习不漏项，保存在本机浏览器。</p>
+                <div class="quick-meta">
+                  <span class="mini-tag">纯本地</span>
+                  <span class="mini-tag">六科预设</span>
+                </div>
+              </div>
+            </button>
+
             <button type="button" class="quick-card" id="openLinksBtn" data-tool-id="links">
               <div class="folder-ico"><span class="svg-ico" data-icon="globe"></span></div>
               <div>
@@ -6552,6 +6564,46 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
                 <input type="number" id="focusRestInput" min="1" max="60" value="5" /></label>
             </div>
             <p style="font-size:13px;opacity:.8;margin-top:10px;">专注结束后自动进入休息并响铃提示；切到其他页面计时继续，轮数保存在本机浏览器。</p>
+          </div>
+        </section>
+
+        <!-- 复习清单（纯本地） -->
+        <section id="view-review" class="view">
+          <div class="crumb-bar">
+            <button type="button" class="back-pill" id="backFromReview">← 返回工具箱</button>
+            <div class="crumb-trail">主页 / 工具箱 / <b>复习清单</b></div>
+          </div>
+          <div class="hero-panel">
+            <h1>复习清单</h1>
+            <div class="hero-pill">纯本地保存 · 不耗积分</div>
+          </div>
+          <div class="glass-panel" style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div id="reviewProgressText" style="font-size:15px;">还没有任务</div>
+              <button type="button" class="action-btn" id="reviewPresetBtn" style="min-height:38px;">生成六科预设</button>
+            </div>
+            <div style="height:8px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden;margin:12px 0 4px;">
+              <div id="reviewBar" style="height:100%;width:0%;border-radius:99px;background:var(--accent,#7c8cff);transition:width .4s ease;"></div>
+            </div>
+          </div>
+          <div class="glass-panel" style="margin-bottom:14px;">
+            <div class="novel-grid-opts">
+              <label class="novel-field"><span>科目</span>
+                <select id="reviewSubject">
+                  <option>语文</option><option>数学</option><option>英语</option>
+                  <option>物理</option><option>化学</option><option>地理</option><option>其他</option>
+                </select></label>
+              <label class="novel-field"><span>复习任务</span>
+                <input type="text" id="reviewInput" maxlength="80" placeholder="例如：背完古诗文默写篇目" /></label>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
+              <button type="button" class="action-btn btn-accent" id="reviewAddBtn" style="min-height:42px;min-width:130px;">添加任务</button>
+              <button type="button" class="action-btn" id="reviewClearDoneBtn" style="min-height:42px;">清除已完成</button>
+            </div>
+          </div>
+          <div class="glass-panel">
+            <div id="reviewList" style="display:flex;flex-direction:column;gap:8px;"></div>
+            <p style="font-size:13px;opacity:.8;margin-top:12px;">清单保存在本机浏览器，换设备不会同步；点任务左侧方框勾选完成。</p>
           </div>
         </section>
 
@@ -8072,7 +8124,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
           if (typeof fn === "function") { try { fn(folders[scope] || null); } catch (_) {} }
         });
       };
-      const VALID_VIEWS = new Set(["portal","tools","ai-hub","games","quiz","tavern","epub","links","novel","rng","wheel","convert","focus","drive","admin","claude","ai","xiaoluo","board"]);
+      const VALID_VIEWS = new Set(["portal","tools","ai-hub","games","quiz","tavern","epub","links","novel","rng","wheel","convert","focus","review","drive","admin","claude","ai","xiaoluo","board"]);
       function viewFromHash(h) {
         const key = String(h || "").replace(/^#/, "");
         if (key === "admin" && !isCurrentUserAdmin) return "portal";
@@ -8088,7 +8140,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       }
       const NAV_PARENT = { tools: "portal", "ai-hub": "portal", games: "portal", drive: "portal",
         admin: "portal", xiaoluo: "portal", epub: "tools", links: "tools", novel: "tools", rng: "tools",
-        wheel: "tools", convert: "tools", quiz: "games", tavern: "games",
+        wheel: "tools", convert: "tools", focus: "tools", review: "tools", board: "portal", quiz: "games", tavern: "games",
         ai: "ai-hub", claude: "ai-hub" };
       // 登录恢复时把 主页→…→当前页(→文件夹) 逐级种子进历史，
       // 这样一打开就在深层目录时，浏览器返回键也是逐级退回而不是关网页
@@ -8148,13 +8200,15 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         if (vConv) vConv.classList.toggle("active", name === "convert");
         const vFocus = document.getElementById("view-focus");
         if (vFocus) vFocus.classList.toggle("active", name === "focus");
+        const vReview = document.getElementById("view-review");
+        if (vReview) vReview.classList.toggle("active", name === "review");
         const vXiaoluo = document.getElementById("view-xiaoluo");
         if (vXiaoluo) vXiaoluo.classList.toggle("active", name === "xiaoluo");
         const vBoard = document.getElementById("view-board");
         if (vBoard) vBoard.classList.toggle("active", name === "board");
 
         tbPortal.classList.toggle("active", name === "portal");
-        tbTools.classList.toggle("active", ["tools","epub","links","novel","rng","wheel","convert","focus"].includes(name));
+        tbTools.classList.toggle("active", ["tools","epub","links","novel","rng","wheel","convert","focus","review"].includes(name));
         tbAi.classList.toggle("active", name === "ai-hub" || name === "ai" || name === "claude");
         tbGames.classList.toggle("active", ["games","quiz","tavern"].includes(name));
         if (tbXiaoluo) tbXiaoluo.classList.toggle("active", name === "xiaoluo");
@@ -8209,6 +8263,10 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         } else if (name === "focus") {
           windowTabTitle.textContent = "工具箱 — 番茄专注钟";
           taskbarLabel.textContent = "番茄专注钟";
+        } else if (name === "review") {
+          windowTabTitle.textContent = "工具箱 — 复习清单";
+          taskbarLabel.textContent = "复习清单";
+          if (typeof window.__renderReview === "function") window.__renderReview();
         } else if (name === "drive") {
           windowTabTitle.textContent = "逍遥不是逍遥王4323的工具站 — 临时网盘";
           taskbarLabel.textContent = "临时网盘";
@@ -8267,7 +8325,7 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       // 站内返回按钮：上一条历史正好是目标层级时走浏览器返回，保持栈一致
       const BACK_TARGETS = { backFromTools: "portal", backFromAiHub: "portal", backFromGames: "portal",
         backFromQuiz: "games", backFromTavern: "games", backFromLinks: "tools", backToPortal: "tools",
-        backFromNovel: "tools", backFromRng: "tools", backFromWheel: "tools", backFromConvert: "tools",
+        backFromNovel: "tools", backFromRng: "tools", backFromWheel: "tools", backFromConvert: "tools", backFromFocus: "tools", backFromReview: "tools",
         backFromDrive: "portal", backFromAdmin: "portal", backFromXiaoluo: "portal", backFromBoard: "portal", aiBackHubBtn: "ai-hub", claudeBackBtn: "ai-hub" };
       document.addEventListener("click", (e) => {
         const folderBack = e.target.closest(".tf-back-btn, .drive-back-card");
@@ -12478,6 +12536,10 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
       const backFromFocus = document.getElementById("backFromFocus");
       if (openFocusBtn) openFocusBtn.addEventListener("click", () => showView("focus"));
       if (backFromFocus) backFromFocus.addEventListener("click", () => showView("tools"));
+      const openReviewBtn = document.getElementById("openReviewBtn");
+      const backFromReview = document.getElementById("backFromReview");
+      if (openReviewBtn) openReviewBtn.addEventListener("click", () => showView("review"));
+      if (backFromReview) backFromReview.addEventListener("click", () => showView("tools"));
 
       // ---------- 小说下载 AI 翻译开关状态同步 ----------
       (function syncNovelTransSwitch() {
@@ -12578,6 +12640,99 @@ body.mode-claude .claude-send-btn:disabled { background: #464540 !important; col
         });
         resetBtn.addEventListener("click", () => { stop(); setPhase("work"); render(); });
         [workEl, restEl].forEach((el) => el.addEventListener("change", () => { if (!timer) { setPhase(phase); render(); } }));
+        render();
+      })();
+
+      // ---------- 复习清单（纯本地） ----------
+      (function initReview() {
+        const listEl = document.getElementById("reviewList");
+        if (!listEl) return;
+        const inputEl = document.getElementById("reviewInput");
+        const subjectEl = document.getElementById("reviewSubject");
+        const addBtn = document.getElementById("reviewAddBtn");
+        const presetBtn = document.getElementById("reviewPresetBtn");
+        const clearBtn = document.getElementById("reviewClearDoneBtn");
+        const barEl = document.getElementById("reviewBar");
+        const progEl = document.getElementById("reviewProgressText");
+        const KEY = "review_list_v1";
+        const PRESET = [
+          ["语文", "古诗文默写与阅读答题模板过一遍"],
+          ["数学", "错题本重做 + 公式默写"],
+          ["英语", "单词表扫一遍 + 作文模板背熟"],
+          ["物理", "公式与实验题要点整理"],
+          ["化学", "方程式默写 + 推断题练习"],
+          ["地理", "地图定位 + 区域特征背诵"]
+        ];
+        function load() {
+          try { const a = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(a) ? a : []; }
+          catch (_) { return []; }
+        }
+        function save(items) { try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (_) {} }
+        function render() {
+          const items = load();
+          const done = items.filter((i) => i.done).length;
+          progEl.textContent = items.length ? ("已完成 " + done + " / " + items.length + (done === items.length ? "，全部完成，稳住" : "")) : "还没有任务，先添加或生成六科预设";
+          barEl.style.width = (items.length ? Math.round(done / items.length * 100) : 0) + "%";
+          listEl.innerHTML = "";
+          if (!items.length) {
+            const empty = document.createElement("div");
+            empty.style.cssText = "opacity:.75;font-size:14px;padding:6px 2px;";
+            empty.textContent = "清单是空的。";
+            listEl.appendChild(empty);
+            return;
+          }
+          items.forEach((item) => {
+            const row = document.createElement("div");
+            row.style.cssText = "display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.08);";
+            const box = document.createElement("input");
+            box.type = "checkbox"; box.checked = !!item.done;
+            box.style.cssText = "width:20px;height:20px;flex:none;cursor:pointer;";
+            box.setAttribute("aria-label", "标记完成");
+            box.addEventListener("change", () => {
+              const arr = load(); const t = arr.find((i) => i.id === item.id);
+              if (t) { t.done = box.checked; save(arr); }
+              render();
+            });
+            const tag = document.createElement("span");
+            tag.className = "mini-tag"; tag.textContent = item.subject || "其他"; tag.style.flex = "none";
+            const text = document.createElement("span");
+            text.textContent = item.text;
+            text.style.cssText = "flex:1;word-break:break-word;" + (item.done ? "opacity:.55;text-decoration:line-through;" : "");
+            const del = document.createElement("button");
+            del.type = "button"; del.className = "action-btn"; del.textContent = "删除";
+            del.style.cssText = "min-height:34px;flex:none;";
+            del.addEventListener("click", () => { save(load().filter((i) => i.id !== item.id)); render(); });
+            row.append(box, tag, text, del);
+            listEl.appendChild(row);
+          });
+        }
+        window.__renderReview = render;
+        function add(subject, text) {
+          const items = load();
+          items.push({ id: Date.now() + "-" + Math.random().toString(36).slice(2, 8), subject: subject, text: text, done: false });
+          save(items);
+        }
+        addBtn.addEventListener("click", () => {
+          const text = (inputEl.value || "").trim();
+          if (!text) { if (typeof showToast === "function") showToast("先写下复习任务再添加"); inputEl.focus(); return; }
+          add(subjectEl.value, text);
+          inputEl.value = "";
+          render();
+          if (typeof showToast === "function") showToast("已添加：" + subjectEl.value + " · " + text);
+        });
+        inputEl.addEventListener("keydown", (e) => { if (e.key === "Enter") addBtn.click(); });
+        presetBtn.addEventListener("click", () => {
+          const existing = new Set(load().map((i) => i.subject + "|" + i.text));
+          let added = 0;
+          PRESET.forEach(([sub, text]) => { if (!existing.has(sub + "|" + text)) { add(sub, text); added++; } });
+          render();
+          if (typeof showToast === "function") showToast(added ? ("已生成六科预设（新增 " + added + " 项）") : "六科预设已经在清单里了");
+        });
+        clearBtn.addEventListener("click", () => {
+          const items = load(); const left = items.filter((i) => !i.done);
+          save(left); render();
+          if (typeof showToast === "function") showToast(items.length === left.length ? "没有已完成的任务可清除" : ("已清除 " + (items.length - left.length) + " 项已完成任务"));
+        });
         render();
       })();
 
